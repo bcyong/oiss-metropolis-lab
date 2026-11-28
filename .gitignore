@@ -1,0 +1,10 @@
+# Downloaded public datasets, model weights and exercise output stay out of git.
+data/
+models/
+out/
+
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.DS_Store

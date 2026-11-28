@@ -1,0 +1,41 @@
+{
+  "store": "lab-example",
+  "date": "2026-11-17",
+  "files": {
+    "store-layout.json": {
+      "records": 1,
+      "bytes": 1517,
+      "sha256": "fbf28236f00db9d360dd0b3f92c380308bb6a9e1c58624cc7f20ff6979e786cc"
+    },
+    "shelf-observations.jsonl": {
+      "records": 0,
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "zone-metrics.jsonl": {
+      "records": 4,
+      "bytes": 2960,
+      "sha256": "82b70230d6ef4639ad0e03f2360949849f9c8b803c9259742a0d814c86a0f3d7"
+    },
+    "shopper-paths.jsonl": {
+      "records": 0,
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "evidence.jsonl": {
+      "records": 0,
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "incidents.jsonl": {
+      "records": 0,
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "tasks.jsonl": {
+      "records": 0,
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

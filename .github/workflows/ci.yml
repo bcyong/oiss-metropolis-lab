@@ -1,0 +1,26 @@
+name: CI
+
+# Checks the OISS record writer and the committed fixtures. No models, datasets or GPU.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: astral-sh/setup-uv@v6
+      - name: Install
+        run: uv sync --locked
+      - name: Tests
+        run: uv run pytest
+      - name: Fixtures are valid OISS
+        run: uv run oiss-validate fixtures/*/*/store-layout.json fixtures/*/*/*.jsonl

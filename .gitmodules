@@ -1,0 +1,3 @@
+[submodule "vendor/oiss"]
+	path = vendor/oiss
+	url = https://github.com/bcyong/oiss
