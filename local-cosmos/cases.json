@@ -1,0 +1,120 @@
+{
+  "about": "Ten shelf-camera frames from the OISS demo's synthetic grocery store (seed 20261117, 2026-11-17), one per availability disagreement. expected is what the simulator really had on the outlined facing.",
+  "statuses": [
+    "out_of_stock",
+    "low_stock",
+    "in_stock"
+  ],
+  "cases": [
+    {
+      "id": 1,
+      "frame": "frames/case-01.png",
+      "time": "8:41 PM",
+      "item": "Demo Market Almond Milk",
+      "category": "Milk",
+      "units": 0,
+      "capacity": 161,
+      "expected": "out_of_stock",
+      "prompt": "This is a frame from a grocery store's shelf camera. Each shelf holds a row of facings, and each facing holds units of one item standing on the shelf above its white price label.\nThe facing outlined in yellow should hold Demo Market Almond Milk (Milk). Look only inside the yellow outline and count the units you can see there.\nIs that facing out of stock, low on stock or in stock? Out of stock means the outlined facing is completely empty. Even one unit left standing there makes it low on stock, as does anything under a quarter of the space. More than that is in stock.\nThink briefly, then answer with one line of JSON and nothing after it, like {\"status\": \"low_stock\", \"confidence\": 0.8, \"reason\": \"Two units left at the front of the shelf.\"}. status is out_of_stock, low_stock or in_stock."
+    },
+    {
+      "id": 2,
+      "frame": "frames/case-02.png",
+      "time": "8:13 PM",
+      "item": "Copper Kettle Apple Juice 64 oz",
+      "category": "Juice",
+      "units": 22,
+      "capacity": 22,
+      "expected": "in_stock",
+      "prompt": "This is a frame from a grocery store's shelf camera. Each shelf holds a row of facings, and each facing holds units of one item standing on the shelf above its white price label.\nThe facing outlined in yellow should hold Copper Kettle Apple Juice 64 oz (Juice). Look only inside the yellow outline and count the units you can see there.\nIs that facing out of stock, low on stock or in stock? Out of stock means the outlined facing is completely empty. Even one unit left standing there makes it low on stock, as does anything under a quarter of the space. More than that is in stock.\nThink briefly, then answer with one line of JSON and nothing after it, like {\"status\": \"low_stock\", \"confidence\": 0.8, \"reason\": \"Two units left at the front of the shelf.\"}. status is out_of_stock, low_stock or in_stock."
+    },
+    {
+      "id": 3,
+      "frame": "frames/case-03.png",
+      "time": "8:12 PM",
+      "item": "Copper Kettle Cola 12 Pack",
+      "category": "Soda",
+      "units": 1,
+      "capacity": 35,
+      "expected": "low_stock",
+      "prompt": "This is a frame from a grocery store's shelf camera. Each shelf holds a row of facings, and each facing holds units of one item standing on the shelf above its white price label.\nThe facing outlined in yellow should hold Copper Kettle Cola 12 Pack (Soda). Look only inside the yellow outline and count the units you can see there.\nIs that facing out of stock, low on stock or in stock? Out of stock means the outlined facing is completely empty. Even one unit left standing there makes it low on stock, as does anything under a quarter of the space. More than that is in stock.\nThink briefly, then answer with one line of JSON and nothing after it, like {\"status\": \"low_stock\", \"confidence\": 0.8, \"reason\": \"Two units left at the front of the shelf.\"}. status is out_of_stock, low_stock or in_stock."
+    },
+    {
+      "id": 4,
+      "frame": "frames/case-04.png",
+      "time": "8:10 PM",
+      "item": "Demo Market Ginger Ale 2 L",
+      "category": "Soda",
+      "units": 0,
+      "capacity": 33,
+      "expected": "out_of_stock",
+      "prompt": "This is a frame from a grocery store's shelf camera. Each shelf holds a row of facings, and each facing holds units of one item standing on the shelf above its white price label.\nThe facing outlined in yellow should hold Demo Market Ginger Ale 2 L (Soda). Look only inside the yellow outline and count the units you can see there.\nIs that facing out of stock, low on stock or in stock? Out of stock means the outlined facing is completely empty. Even one unit left standing there makes it low on stock, as does anything under a quarter of the space. More than that is in stock.\nThink briefly, then answer with one line of JSON and nothing after it, like {\"status\": \"low_stock\", \"confidence\": 0.8, \"reason\": \"Two units left at the front of the shelf.\"}. status is out_of_stock, low_stock or in_stock."
+    },
+    {
+      "id": 5,
+      "frame": "frames/case-05.png",
+      "time": "6:43 PM",
+      "item": "Northfield Whole Milk Gallon",
+      "category": "Milk",
+      "units": 8,
+      "capacity": 55,
+      "expected": "low_stock",
+      "prompt": "This is a frame from a grocery store's shelf camera. Each shelf holds a row of facings, and each facing holds units of one item standing on the shelf above its white price label.\nThe facing outlined in yellow should hold Northfield Whole Milk Gallon (Milk). Look only inside the yellow outline and count the units you can see there.\nIs that facing out of stock, low on stock or in stock? Out of stock means the outlined facing is completely empty. Even one unit left standing there makes it low on stock, as does anything under a quarter of the space. More than that is in stock.\nThink briefly, then answer with one line of JSON and nothing after it, like {\"status\": \"low_stock\", \"confidence\": 0.8, \"reason\": \"Two units left at the front of the shelf.\"}. status is out_of_stock, low_stock or in_stock."
+    },
+    {
+      "id": 6,
+      "frame": "frames/case-06.png",
+      "time": "6:41 PM",
+      "item": "Harbor Lane Cream Cheese",
+      "category": "Cheese",
+      "units": 1,
+      "capacity": 48,
+      "expected": "low_stock",
+      "prompt": "This is a frame from a grocery store's shelf camera. Each shelf holds a row of facings, and each facing holds units of one item standing on the shelf above its white price label.\nThe facing outlined in yellow should hold Harbor Lane Cream Cheese (Cheese). Look only inside the yellow outline and count the units you can see there.\nIs that facing out of stock, low on stock or in stock? Out of stock means the outlined facing is completely empty. Even one unit left standing there makes it low on stock, as does anything under a quarter of the space. More than that is in stock.\nThink briefly, then answer with one line of JSON and nothing after it, like {\"status\": \"low_stock\", \"confidence\": 0.8, \"reason\": \"Two units left at the front of the shelf.\"}. status is out_of_stock, low_stock or in_stock."
+    },
+    {
+      "id": 7,
+      "frame": "frames/case-07.png",
+      "time": "6:13 PM",
+      "item": "Copper Kettle Root Beer 2 L",
+      "category": "Soda",
+      "units": 2,
+      "capacity": 25,
+      "expected": "low_stock",
+      "prompt": "This is a frame from a grocery store's shelf camera. Each shelf holds a row of facings, and each facing holds units of one item standing on the shelf above its white price label.\nThe facing outlined in yellow should hold Copper Kettle Root Beer 2 L (Soda). Look only inside the yellow outline and count the units you can see there.\nIs that facing out of stock, low on stock or in stock? Out of stock means the outlined facing is completely empty. Even one unit left standing there makes it low on stock, as does anything under a quarter of the space. More than that is in stock.\nThink briefly, then answer with one line of JSON and nothing after it, like {\"status\": \"low_stock\", \"confidence\": 0.8, \"reason\": \"Two units left at the front of the shelf.\"}. status is out_of_stock, low_stock or in_stock."
+    },
+    {
+      "id": 8,
+      "frame": "frames/case-08.png",
+      "time": "6:12 PM",
+      "item": "Demo Market Lemon Lime Soda 12 Pack",
+      "category": "Soda",
+      "units": 24,
+      "capacity": 43,
+      "expected": "in_stock",
+      "prompt": "This is a frame from a grocery store's shelf camera. Each shelf holds a row of facings, and each facing holds units of one item standing on the shelf above its white price label.\nThe facing outlined in yellow should hold Demo Market Lemon Lime Soda 12 Pack (Soda). Look only inside the yellow outline and count the units you can see there.\nIs that facing out of stock, low on stock or in stock? Out of stock means the outlined facing is completely empty. Even one unit left standing there makes it low on stock, as does anything under a quarter of the space. More than that is in stock.\nThink briefly, then answer with one line of JSON and nothing after it, like {\"status\": \"low_stock\", \"confidence\": 0.8, \"reason\": \"Two units left at the front of the shelf.\"}. status is out_of_stock, low_stock or in_stock."
+    },
+    {
+      "id": 9,
+      "frame": "frames/case-09.png",
+      "time": "2:09 PM",
+      "item": "Northfield Spring Water 24 Pack",
+      "category": "Water",
+      "units": 0,
+      "capacity": 19,
+      "expected": "out_of_stock",
+      "prompt": "This is a frame from a grocery store's shelf camera. Each shelf holds a row of facings, and each facing holds units of one item standing on the shelf above its white price label.\nThe facing outlined in yellow should hold Northfield Spring Water 24 Pack (Water). Look only inside the yellow outline and count the units you can see there.\nIs that facing out of stock, low on stock or in stock? Out of stock means the outlined facing is completely empty. Even one unit left standing there makes it low on stock, as does anything under a quarter of the space. More than that is in stock.\nThink briefly, then answer with one line of JSON and nothing after it, like {\"status\": \"low_stock\", \"confidence\": 0.8, \"reason\": \"Two units left at the front of the shelf.\"}. status is out_of_stock, low_stock or in_stock."
+    },
+    {
+      "id": 10,
+      "frame": "frames/case-10.png",
+      "time": "12:10 PM",
+      "item": "Northfield Ginger Ale 2 L",
+      "category": "Soda",
+      "units": 0,
+      "capacity": 13,
+      "expected": "out_of_stock",
+      "prompt": "This is a frame from a grocery store's shelf camera. Each shelf holds a row of facings, and each facing holds units of one item standing on the shelf above its white price label.\nThe facing outlined in yellow should hold Northfield Ginger Ale 2 L (Soda). Look only inside the yellow outline and count the units you can see there.\nIs that facing out of stock, low on stock or in stock? Out of stock means the outlined facing is completely empty. Even one unit left standing there makes it low on stock, as does anything under a quarter of the space. More than that is in stock.\nThink briefly, then answer with one line of JSON and nothing after it, like {\"status\": \"low_stock\", \"confidence\": 0.8, \"reason\": \"Two units left at the front of the shelf.\"}. status is out_of_stock, low_stock or in_stock."
+    }
+  ]
+}

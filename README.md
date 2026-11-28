@@ -44,6 +44,12 @@ uv run python -m lab.oiss.example out
 uv run oiss-validate out/lab-example/2026-11-17/store-layout.json out/lab-example/2026-11-17/*.jsonl
 ```
 
+## Local Cosmos check
+
+[`local-cosmos/`](local-cosmos/) runs NVIDIA Cosmos 3 Nano Reasoner on a local Linux machine with llama.cpp and
+scores it on the OISS demo's ten second-look shelf frames. It needs only Python's standard library and an
+OpenAI-compatible endpoint, and its README is written for an agent setting the machine up.
+
 ## Exercises
 
 Not started. Each one will add its own package under `lab/`, a store under `stores/`, and a fetch script
