@@ -19,7 +19,9 @@ This repo holds the framework the exercises share. The exercises are added one a
     and an `index.json` listing the days).
 - **`fixtures/`:** a small example store day written by `lab.oiss.example`. CI checks that it is valid OISS
   and that the writer still produces it byte for byte.
-- **`tests/`:** tests for the writer.
+- **`lab/detect`:** exercise 1, people detection with NVIDIA PeopleNet.
+- **`scripts/fetch`:** downloads for each exercise's public dataset and models.
+- **`tests/`:** tests for the writer and the exercises. They run without any dataset or model.
 
 Lab records are always marked `synthetic: true`. The OISS identifiers spec requires that for demo and test
 data, and the lab's stores and items are made up even when the footage is real.
@@ -46,12 +48,12 @@ uv run oiss-validate out/lab-example/2026-11-17/store-layout.json out/lab-exampl
 
 ## Exercises
 
-Not started. Each one will add its own package under `lab/`, a store under `stores/`, and a fetch script
-for its public dataset. Downloads go to `data/` and output to `out/`, which git ignores.
+One at a time. Each adds its own package under `lab/`, a runbook under `exercises/`, and a fetch script
+for its public dataset. Downloads go to `data/` and `models/`, and output to `out/`, all of which git ignores.
 
 | # | Exercise | OISS records | Status |
 |---|----------|--------------|--------|
-| 1 | People detection on store cameras | ZoneMetric | Not started |
+| 1 | [People detection on store cameras](exercises/01-people-detection.md) | ZoneMetric | Ready to run |
 | 2 | Tracking, zones and queue analytics | ZoneMetric | Not started |
 | 3 | Multi-camera tracking on the floor plan | ShopperPath | Not started |
 | 4 | Shelf detection and planogram compliance | ShelfObservation | Not started |

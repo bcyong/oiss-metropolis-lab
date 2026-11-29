@@ -1,0 +1,114 @@
+"""Check people counts and floor positions against a scenario's ground-truth floor tracks.
+
+Two scores, both per frame and then summed over the scenario:
+  - counts: people the lab counted in each zone against people the tracks put there
+    (mean absolute error and bias, plus the same for each window's avg and peak).
+  - positions: each detected person matched to the nearest unmatched track point within
+    a match radius, giving precision, recall, F1 and the mean floor-position error.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from .geometry import point_in_polygon
+from .occupancy import FloorPoint, OccupancySeries
+
+
+@dataclass
+class Score:
+    frames: int = 0
+    tp: int = 0
+    fp: int = 0
+    fn: int = 0
+    position_errors: list[float] = field(default_factory=list)
+    count_errors: dict[str, list[int]] = field(default_factory=dict)  # detected - truth, per frame
+    truth_counts: dict[str, list[int]] = field(default_factory=dict)
+
+    def add(self, zones: list[dict], detected: list[FloorPoint], truth_plan: np.ndarray, radius: float = 0.75) -> None:
+        self.frames += 1
+        for z in zones:
+            poly = [(p["x"], p["y"]) for p in z["polygon"]]
+            n_true = sum(point_in_polygon(x, y, poly) for x, y in truth_plan)
+            n_det = sum(point_in_polygon(p.x, p.y, poly) for p in detected)
+            self.count_errors.setdefault(z["id"], []).append(n_det - n_true)
+            self.truth_counts.setdefault(z["id"], []).append(n_true)
+
+        pairs = []
+        for i, p in enumerate(detected):
+            for j, (x, y) in enumerate(truth_plan):
+                d = float(np.hypot(p.x - x, p.y - y))
+                if d <= radius:
+                    pairs.append((d, i, j))
+        used_d, used_t = set(), set()
+        for d, i, j in sorted(pairs):
+            if i in used_d or j in used_t:
+                continue
+            used_d.add(i)
+            used_t.add(j)
+            self.position_errors.append(d)
+        self.tp += len(used_d)
+        self.fp += len(detected) - len(used_d)
+        self.fn += len(truth_plan) - len(used_t)
+
+    def summary(self, series: OccupancySeries | None = None) -> dict:
+        p = self.tp / (self.tp + self.fp) if self.tp + self.fp else 0.0
+        r = self.tp / (self.tp + self.fn) if self.tp + self.fn else 0.0
+        out = {
+            "frames": self.frames,
+            "precision": round(p, 3),
+            "recall": round(r, 3),
+            "f1": round(2 * p * r / (p + r), 3) if p + r else 0.0,
+            "meanPositionErrorM": round(float(np.mean(self.position_errors)), 3) if self.position_errors else None,
+            "zones": {},
+        }
+        for zid, errs in self.count_errors.items():
+            e = np.array(errs)
+            zone = {
+                "countMAE": round(float(np.abs(e).mean()), 3),
+                "countBias": round(float(e.mean()), 3),
+                "meanTruth": round(float(np.mean(self.truth_counts[zid])), 3),
+            }
+            if series is not None:
+                zone["windows"] = []
+                truth = self.truth_counts[zid]
+                for start, end, idx in series.windows():
+                    det = [series.counts[zid][i] for i in idx]
+                    tru = [truth[i] for i in idx]
+                    zone["windows"].append(
+                        {
+                            "start": start.isoformat(timespec="seconds"),
+                            "end": end.isoformat(timespec="seconds"),
+                            "avgOccupancy": [round(float(np.mean(det)), 2), round(float(np.mean(tru)), 2)],
+                            "peakOccupancy": [int(max(det)), int(max(tru))],
+                        }
+                    )
+            out["zones"][zid] = zone
+        return out
+
+
+def markdown(name: str, model: str, summary: dict) -> str:
+    lines = [
+        f"# {name}: {model} against ground truth",
+        "",
+        f"{summary['frames']} frames. A detection matches a track point within 0.75 m.",
+        "",
+        "| Precision | Recall | F1 | Mean position error |",
+        "|---|---|---|---|",
+        f"| {summary['precision']} | {summary['recall']} | {summary['f1']} | "
+        f"{summary['meanPositionErrorM'] if summary['meanPositionErrorM'] is not None else 'n/a'} m |",
+        "",
+        "| Zone | Count MAE | Count bias | Mean people (truth) |",
+        "|---|---|---|---|",
+    ]
+    for zid, z in summary["zones"].items():
+        lines.append(f"| {zid} | {z['countMAE']} | {z['countBias']:+} | {z['meanTruth']} |")
+    windows = [(zid, w) for zid, z in summary["zones"].items() for w in z.get("windows", [])]
+    if windows:
+        lines += ["", "| Zone | Window | avgOccupancy (lab / truth) | peakOccupancy (lab / truth) |", "|---|---|---|---|"]
+        for zid, w in windows:
+            a, b = w["avgOccupancy"], w["peakOccupancy"]
+            lines.append(f"| {zid} | {w['start'][11:19]} to {w['end'][11:19]} | {a[0]} / {a[1]} | {b[0]} / {b[1]} |")
+    return "\n".join(lines) + "\n"

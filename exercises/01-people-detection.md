@@ -1,0 +1,152 @@
+# Exercise 1: People detection on store cameras
+
+Count shoppers by zone from ceiling cameras with NVIDIA PeopleNet, and publish the counts as OISS
+`ZoneMetric` records: average and peak occupancy per zone, per one-minute window. This is the
+foot-traffic feed a store-analytics vendor sends today, built from a public dataset and checked
+against its ground truth.
+
+```text
+store camera video (Perceive multiview retail tracking, 6 ceiling stereo cameras)
+  -> left sensor of each camera, resized to 960x544 RGB
+  -> NVIDIA PeopleNet on ONNX Runtime (CPU or Core ML on a Mac)
+  -> person boxes, decoded from the DetectNet_v2 grid and de-duplicated with NMS
+  -> each box cast to the floor through that camera's calibration
+  -> the same shopper seen by two cameras merged into one
+  -> people per zone per frame
+  -> ZoneMetric per zone per minute, in an OISS store day for store lab-tracking
+```
+
+Only aggregates leave the pipeline: no box, crop or position is written to OISS. The boxes and floor
+points go only to an optional MCAP recording on your own disk.
+
+## What you'll learn
+
+- Running a TAO pretrained model outside DeepStream: its input tensor, its output tensors and how
+  DetectNet_v2's coverage and box grids turn into boxes (`lab/detect/peoplenet.py`).
+- ONNX Runtime execution providers, and what Core ML on Apple silicon buys over CPU for an INT8 model.
+- Camera calibration: from a pixel to a ray to a point on the floor, and back
+  (`lab/detect/geometry.py`, a port of the dataset's own camera model).
+- Multi-camera counting: overlapping views count one shopper twice unless they're merged.
+- Scoring a detector the way an operator would: is the zone count right, not just are the boxes right.
+
+## Setup on your Mac
+
+From the repo root, after the setup in the main README:
+
+```sh
+uv sync
+uv run python scripts/fetch/perceive.py
+uv run python scripts/fetch/peoplenet.py peoplenet
+```
+
+The first fetch downloads two Perceive testcases from site 3 (006 and 007) with their calibration to
+`data/perceive/`. No sign-in is needed. The dataset is CC BY-NC 4.0, for non-commercial research and
+education, and asks that no one try to identify the people or places shown.
+
+The second fetch downloads PeopleNet (`nvidia/tao/peoplenet`, version
+`deployable_quantized_onnx_v2.6.3`) to `models/peoplenet/`. It uses the NGC CLI if you have it set up
+(`ngc config set`), and otherwise tries NGC's public download. If NGC turns the script away, download
+that version by hand from PeopleNet's page in the NGC catalog and unzip it into `models/peoplenet/`.
+PeopleNet is under the NVIDIA Open Model License; read it on that page before you use the model.
+
+Check what you got:
+
+```sh
+uv run python -m lab.detect inspect peoplenet
+```
+
+That prints the input and output tensors (what Netron would show you), the labels and the execution
+providers ONNX Runtime has on your machine. Expect one 1x3x544x960 input and two outputs, a 3-channel
+coverage grid and a 12-channel box grid, both 34x60.
+
+## Run it
+
+A short run first, to see that everything lines up:
+
+```sh
+uv run python -m lab.detect run 007_site03_sparse_tracks --limit 60 --mcap out/peoplenet.mcap
+```
+
+Then both testcases in full, on Core ML:
+
+```sh
+uv run python -m lab.detect run 006_site03_tracks 007_site03_sparse_tracks --provider coreml --mcap out/peoplenet.mcap
+```
+
+The two testcases go on one lab day, 2026-11-17, one after the other from 9:00 AM Pacific (the dataset
+strips recording dates). Output goes to `out/peoplenet/`:
+
+- `lab-tracking/2026-11-17/`: the OISS store day, `store-layout.json` plus `zone-metrics.jsonl`.
+- `reports/<testcase>-peoplenet.md`: the score against ground truth.
+
+Every record is validated as it's written. You can check them again with:
+
+```sh
+uv run oiss-validate out/peoplenet/lab-tracking/2026-11-17/store-layout.json out/peoplenet/lab-tracking/2026-11-17/*.jsonl
+```
+
+## See it
+
+Open `out/peoplenet.mcap` in Foxglove. Each camera has three topics:
+
+- `/<camera>/image`: the left sensor frame.
+- `/<camera>/people`: PeopleNet's person boxes, labeled Human with the score.
+- `/<camera>/ground_truth`: where the dataset's tracks put each shopper, projected into the image.
+
+`/floor/people` has the merged floor points and zone counts per frame, and `/oiss/zone_metrics` has
+each ZoneMetric record at its window's time. An Image panel per camera with its people and
+ground_truth topics turned on shows at a glance where detection and truth part ways.
+
+## Read the score
+
+Each report has two parts:
+
+- **Detection:** precision, recall and F1, where a merged floor point matches a ground-truth track
+  point within 0.75 m, and the mean floor-position error of the matches.
+- **Counts:** per zone, the mean absolute error and bias of the per-frame count, and each window's
+  `avgOccupancy` and `peakOccupancy` beside what the ground truth gives.
+
+The count numbers are the ones a store operator cares about: a staffing or queue decision runs on them.
+
+## Things to try
+
+1. **Bench the execution providers.** `uv run python -m lab.detect bench 007_site03_sparse_tracks --models peoplenet --providers cpu,coreml`
+   writes `out/reports/latency.md` with network and end-to-end milliseconds per image.
+2. **Move the anchor.** These cameras look nearly straight down, so the box center at torso height
+   (`--anchor center --height 0.9`, the default) should place people better than the box bottom on the
+   floor (`--anchor bottom --height 0`). Run both and compare the position error.
+3. **Draw zones.** The store has one zone, `sales-floor`, over the tracked area. Add
+   `stores/lab-tracking/site03_scene03.zones.json` with a `zones` list in OISS StoreLayout form
+   (id, name, kind, polygon in floor-plan meters, origin at the area's southwest corner) to count by
+   aisle or by the entrance instead. Exercise 2 builds on this.
+4. **Try PeopleNet Transformer v2.** Fetch it with `uv run python scripts/fetch/peoplenet.py peoplenet-transformer`
+   (about 200 MB), check its labels with `inspect`, then run with `--model peoplenet-transformer` and bench
+   both models. It's a DINO detector with a FAN-Small backbone: slower, and expected to do better on
+   crowded and partly hidden shoppers.
+
+## What's not checked yet
+
+The code was built and tested without the dataset or the model, on a made-up two-camera store in
+`tests/perceive_fixture.py`. These need your first run to confirm:
+
+- **Ground-truth timing:** the tracks are read as starting at the first video frame. If the ground-truth
+  overlay in Foxglove runs ahead of or behind the shoppers, this is why.
+- **Which sensor is left:** the left half of each side-by-side stereo frame is taken to be the camera's
+  first sensor, whose calibration places the camera. If boxes land on the floor a stereo baseline
+  (about 15 cm) off, it's the other half.
+- **PeopleNet's tensors:** the decoder finds the outputs by name or channel count, and assumes the usual
+  DetectNet_v2 settings (stride 16, box scale 35, offset 0.5). `inspect` shows the tensors; boxes that are
+  the wrong size in Foxglove point here.
+- **The transformer's input:** ImageNet normalization is assumed, and its labels come from the file in its
+  download. Its model card lists more output classes than labels, so check `inspect` before a run.
+- **Core ML:** whether Core ML takes every layer of the INT8 model, or hands some back to the CPU. The
+  bench shows which provider actually ran.
+- **The OISS demo:** the store day uses the demo's day-folder layout, but the demo only opens its own
+  built-in day today, so a lab day can't be opened in it yet.
+
+## Data and model credits
+
+- Perceive multiview retail tracking dataset, CC BY-NC 4.0. Its code, github.com/prcvlabs/multiview, is
+  Apache 2.0; the camera model in `lab/detect/geometry.py` follows it.
+- NVIDIA PeopleNet and PeopleNet Transformer v2 from the NGC catalog, NVIDIA Open Model License.
+  Neither the data nor the models are committed here.

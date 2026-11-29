@@ -1,0 +1,174 @@
+"""The two PeopleNet models from NVIDIA's TAO model zoo, run with ONNX Runtime.
+
+DeepStream's nvinfer plugin normally hides three steps: preprocessing, the network, and
+decoding its raw tensors into boxes. Here each is explicit. Tensor names are read from
+the model file rather than assumed, and `python -m lab.detect inspect` prints them, which
+is what Netron would show.
+
+Models are downloaded by scripts/fetch/peoplenet.py into models/<key>/ (git ignores it,
+since NGC's license covers redistribution). A labels file next to the .onnx sets the
+class order; PeopleNet's own labels.txt lists person, bag, face.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+import numpy as np
+
+from .boxes import Detection
+from .peoplenet import LABELS as PEOPLENET_LABELS
+from .peoplenet import GridDecoder
+from .preprocess import IMAGENET_MEAN, IMAGENET_STD, Preprocess, to_tensor
+from .transformer import QueryDecoder
+
+MODELS_DIR = Path(__file__).resolve().parents[2] / "models"
+
+PROVIDERS = {
+    "cpu": ["CPUExecutionProvider"],
+    "coreml": ["CoreMLExecutionProvider", "CPUExecutionProvider"],
+    "cuda": ["CUDAExecutionProvider", "CPUExecutionProvider"],
+}
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    key: str
+    name: str  # as it goes in OISS provenance.model.name
+    version: str  # the NGC version tag
+    ngc: str  # org/team/model on NGC
+    preprocess: Preprocess
+    kind: str  # grid or queries
+    default_labels: tuple[str, ...] | None
+
+    @property
+    def folder(self) -> Path:
+        return MODELS_DIR / self.key
+
+    @property
+    def provenance(self) -> dict[str, str]:
+        return {"name": self.name, "version": self.version}
+
+
+SPECS = {
+    "peoplenet": ModelSpec(
+        key="peoplenet",
+        name="PeopleNet",
+        version="deployable_quantized_onnx_v2.6.3",
+        ngc="nvidia/tao/peoplenet",
+        preprocess=Preprocess(),
+        kind="grid",
+        default_labels=PEOPLENET_LABELS,
+    ),
+    "peoplenet-transformer": ModelSpec(
+        key="peoplenet-transformer",
+        name="PeopleNet Transformer v2",
+        version="deployable_v1.0",
+        ngc="nvidia/tao/peoplenet_transformer_v2",
+        preprocess=Preprocess(mean=IMAGENET_MEAN, std=IMAGENET_STD),
+        kind="queries",
+        default_labels=None,
+    ),
+}
+
+
+def find_onnx(spec: ModelSpec, folder: Path | None = None) -> Path:
+    folder = folder or spec.folder
+    found = sorted(folder.rglob("*.onnx")) if folder.exists() else []
+    if not found:
+        raise FileNotFoundError(f"no .onnx under {folder}. Run: uv run python scripts/fetch/peoplenet.py {spec.key}")
+    # The transformer ships op12 and op17 exports; ONNX Runtime takes the newer one.
+    found.sort(key=lambda p: ("op17" not in p.name, p.name))
+    return found[0]
+
+
+def read_labels(spec: ModelSpec, onnx_path: Path) -> tuple[str, ...]:
+    for f in sorted(onnx_path.parent.glob("*labels*.txt")):
+        names = tuple(line.strip().lower() for line in f.read_text().splitlines() if line.strip())
+        if names:
+            return names
+    if spec.default_labels is None:
+        raise FileNotFoundError(
+            f"{spec.name} needs its labels file (one class per line, in output order) next to {onnx_path.name}. "
+            "Its NGC download includes one; `python -m lab.detect inspect` shows the class count."
+        )
+    return spec.default_labels
+
+
+class Detector:
+    """One model on one ONNX Runtime execution provider."""
+
+    def __init__(self, spec: ModelSpec, provider: str = "cpu", onnx_path: Path | None = None, session=None, labels=None):
+        self.spec = spec
+        if session is None:
+            import onnxruntime as ort
+
+            onnx_path = onnx_path or find_onnx(spec)
+            opts = ort.SessionOptions()
+            opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+            wanted = [p for p in PROVIDERS[provider] if p in ort.get_available_providers()]
+            session = ort.InferenceSession(str(onnx_path), opts, providers=wanted)
+            labels = labels or read_labels(spec, onnx_path)
+        self.session = session
+        self.labels = tuple(labels or spec.default_labels or ())
+        self.input = session.get_inputs()[0].name
+        self.outputs = [o.name for o in session.get_outputs()]
+        self.decode: Callable[[list[np.ndarray], tuple[int, int]], list[Detection]] = self._decoder()
+
+    @property
+    def providers(self) -> list[str]:
+        return list(self.session.get_providers())
+
+    def _decoder(self):
+        shapes = {o.name: o.shape for o in self.session.get_outputs()}
+        n = len(self.labels)
+        if self.spec.kind == "grid":
+            dec = GridDecoder(labels=self.labels, input_size=(self.spec.preprocess.width, self.spec.preprocess.height))
+
+            def channels(shape):
+                return [s for s in shape if isinstance(s, int)]
+
+            cov = next((k for k in shapes if "cov" in k.lower()), None) or next(
+                k for k, s in shapes.items() if n in channels(s) and 4 * n not in channels(s)
+            )
+            bbox = next(k for k in shapes if k != cov)
+            i_cov, i_bbox = self.outputs.index(cov), self.outputs.index(bbox)
+            return lambda outs, size: dec.decode(outs[i_cov], outs[i_bbox], size)
+
+        dec = QueryDecoder(labels=self.labels)
+        logits = next((k for k in shapes if "logit" in k.lower()), None) or next(
+            k for k, s in shapes.items() if s[-1] != 4
+        )
+        boxes = next(k for k in shapes if k != logits)
+        i_l, i_b = self.outputs.index(logits), self.outputs.index(boxes)
+        return lambda outs, size: dec.decode(outs[i_l], outs[i_b], size)
+
+    def infer(self, image_bgr: np.ndarray) -> tuple[list[Detection], float]:
+        """Boxes in the image's own pixels, and the network's run time in milliseconds."""
+        tensor = to_tensor(image_bgr, self.spec.preprocess)
+        t0 = time.perf_counter()
+        outs = self.session.run(self.outputs, {self.input: tensor})
+        ms = (time.perf_counter() - t0) * 1000
+        h, w = image_bgr.shape[:2]
+        return self.decode(outs, (w, h)), ms
+
+
+def describe(spec: ModelSpec, onnx_path: Path | None = None) -> str:
+    """What Netron would show: the model's inputs and outputs, plus labels and providers."""
+    import onnxruntime as ort
+
+    onnx_path = onnx_path or find_onnx(spec)
+    sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+    lines = [f"{spec.name} {spec.version}", f"  file: {onnx_path}"]
+    for kind, items in (("input", sess.get_inputs()), ("output", sess.get_outputs())):
+        for t in items:
+            lines.append(f"  {kind:6} {t.name:28} {t.type:16} {t.shape}")
+    try:
+        lines.append(f"  labels: {', '.join(read_labels(spec, onnx_path))}")
+    except FileNotFoundError as e:
+        lines.append(f"  labels: {e}")
+    lines.append(f"  providers on this machine: {', '.join(ort.get_available_providers())}")
+    return "\n".join(lines)
