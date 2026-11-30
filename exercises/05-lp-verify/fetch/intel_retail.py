@@ -1,6 +1,6 @@
 """Fetch Intel's Video Summarization for Retail clips (180 MB) from Hugging Face.
 
-    uv run python fetch/intel_retail.py
+    uv run python exercises/05-lp-verify/fetch/intel_retail.py
 
   Dataset  Intel/Video_Summarization_For_Retail, file VideoSumForRetailData.zip
   License  CC BY-SA 4.0 (credit Intel; share derived media under the same license)
@@ -21,8 +21,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-EXERCISE = Path(__file__).resolve().parents[1]  # this exercise's folder; its data/ is gitignored
-DEST = EXERCISE / "data" / "intel-retail"
+ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
+DEST = ROOT / "data" / "intel-retail"
 URL = "https://huggingface.co/datasets/Intel/Video_Summarization_For_Retail/resolve/main/VideoSumForRetailData.zip"
 
 

@@ -2,7 +2,7 @@
 
 feed.html lists every candidate: its blurred clip or a blurred frame, the trigger, the
 VLM's verdict and reason, the point it marked, and the Incident id when one was written.
-Open it from this exercise's out/ in a browser. It stays on your disk: it shows dataset footage.
+Open it from out/lp-verify/ in a browser. It stays on your disk: it shows dataset footage.
 
 The MCAP holds, per candidate, the blurred sampled frames on /lp/frames with the VLM's point
 on /lp/point, and the alert line as JSON on /lp/alerts, so Foxglove shows the same alert

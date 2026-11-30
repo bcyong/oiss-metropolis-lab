@@ -10,16 +10,16 @@ from pathlib import Path
 from . import intel, poselift, retailaction
 from .peoplenet import MODEL_DIR, PeopleNet, find_model
 
-EXERCISE = Path(__file__).resolve().parents[1]  # this exercise's folder; data/ and out/ in it are gitignored
-DATA = EXERCISE / "data"
-OUT = EXERCISE / "out"
+ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
+DATA = ROOT / "data"
+OUT = ROOT / "out" / "lp-verify"
 
 
 def cmd_poselift(args: argparse.Namespace) -> int:
     root = Path(args.data)
     pairs = poselift.find_videos(root)
     if not pairs:
-        print(f"No PoseLift .pkl files under {root}. Run fetch/poselift.py for how to get them.", file=sys.stderr)
+        print(f"No PoseLift .pkl files under {root}. Run exercises/05-lp-verify/fetch/poselift.py for how to get them.", file=sys.stderr)
         return 1
     rule = poselift.Rule(**{f.name: getattr(args, f.name) for f in fields(poselift.Rule) if getattr(args, f.name, None) is not None})
     videos = [poselift.load_video(p, l) for p, l in pairs]

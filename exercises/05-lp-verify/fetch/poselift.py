@@ -1,6 +1,6 @@
 """Check a PoseLift download (UNC Charlotte, WACV 2025): poses and labels, no video.
 
-    uv run python fetch/poselift.py
+    uv run python exercises/05-lp-verify/fetch/poselift.py
 
   Dataset  https://github.com/TeCSAR-UNCC/PoseLift, files in a Google Drive folder linked
            from its README (about 153 .pkl pose files and .npy label files)
@@ -22,13 +22,13 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-EXERCISE = Path(__file__).resolve().parents[1]  # this exercise's folder; its data/ is gitignored
-sys.path.insert(0, str(EXERCISE))  # for lp_verify
+ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
+sys.path.insert(0, str(ROOT / "exercises" / "05-lp-verify"))  # for lp_verify
 
 from lp_verify import poselift  # noqa: E402
 from lp_verify.safe_pickle import UnsafePickle  # noqa: E402
 
-DEST = EXERCISE / "data" / "poselift"
+DEST = ROOT / "data" / "poselift"
 
 
 def main() -> int:

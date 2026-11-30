@@ -25,7 +25,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["lab*"]
+# The shared framework is lab/; each exercise's package lives in its own folder.
+where = [".", "exercises/05-lp-verify"]
+include = ["lab*", "lp_verify*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "exercises"]

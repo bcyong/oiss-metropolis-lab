@@ -38,40 +38,43 @@ Every record goes into one OISS store day, `lab-lp` on 2026-11-24, at privacy cl
 
 ## What's in this folder
 
-- `lp_verify/`: the exercise's code, run as `python -m lp_verify` from this folder.
+- `lp_verify/`: the exercise's code, run as `python -m lp_verify`.
 - `fetch/`: download scripts for the three datasets.
 - `tests/`: the tests CI runs, on small clips the tests make themselves.
-- `data/` and `out/`: the datasets and what a run writes. Both stay on your disk and out of git.
+
+Downloads and output go to the repo's shared `data/`, `models/` and `out/` folders, which git
+ignores, as in every exercise.
 
 ## Setup on your Mac
 
-After the setup in the main README. Every command below runs from this folder:
-
-```sh
-cd exercises/05-lp-verify
-```
+After the setup in the main README. Every command below runs from the repo root.
  Install ffmpeg so the blurred clips are
 written as H.264 that a browser plays (`brew install ffmpeg`); without it they're MP4V.
 
 ### PeopleNet
 
-The same model exercise 1 uses, in the same folder at the repo root, `models/peoplenet/`, so
-download it once for both. If exercise 1 already fetched it, skip this. Otherwise, with the NGC
-CLI set up (`ngc config set`):
+The same model exercise 1 uses, in the same folder, `models/peoplenet/`, so download it once
+for both. If exercise 1 is merged:
 
 ```sh
-ngc registry model download-version nvidia/tao/peoplenet:deployable_quantized_onnx_v2.6.3 --dest ../../models/peoplenet
+uv run python exercises/01-people-detection/fetch/peoplenet.py peoplenet
 ```
 
-or download that version from PeopleNet's page in the NGC catalog and unzip it into the repo's
+Otherwise, with the NGC CLI set up (`ngc config set`):
+
+```sh
+ngc registry model download-version nvidia/tao/peoplenet:deployable_quantized_onnx_v2.6.3 --dest models/peoplenet
+```
+
+or download that version from PeopleNet's page in the NGC catalog and unzip it into
 `models/peoplenet/`. PeopleNet is under the NVIDIA Open Model License; read it on that page first.
 
 ### The datasets
 
 ```sh
-uv run python fetch/intel_retail.py
-uv run python fetch/retailaction.py --accept-license
-uv run python fetch/poselift.py
+uv run python exercises/05-lp-verify/fetch/intel_retail.py
+uv run python exercises/05-lp-verify/fetch/retailaction.py --accept-license
+uv run python exercises/05-lp-verify/fetch/poselift.py
 ```
 
 - **Intel Video Summarization for Retail** (180 MB, CC BY-SA 4.0): short shopper clips with one
@@ -133,22 +136,22 @@ uv run python -m lp_verify verify --limit 5 --controls 3 --provider coreml
 And the full run, with a Foxglove recording:
 
 ```sh
-uv run python -m lp_verify verify --provider coreml --mcap out/lp.mcap
+uv run python -m lp_verify verify --provider coreml --mcap out/lp-verify/lp.mcap
 ```
 
-Answers are cached in `out/vlm-cache/`, so a rerun is free. `--vlm replay` uses only the
+Answers are cached in `out/lp-verify/vlm-cache/`, so a rerun is free. `--vlm replay` uses only the
 cache and `--vlm off` skips the VLM to show the trigger alone. `--blur people` blurs whole people
 instead of faces and heads.
 
 Validate the store day:
 
 ```sh
-uv run oiss-validate out/lab-lp/2026-11-24/store-layout.json out/lab-lp/2026-11-24/*.jsonl
+uv run oiss-validate out/lp-verify/lab-lp/2026-11-24/store-layout.json out/lp-verify/lab-lp/2026-11-24/*.jsonl
 ```
 
 ## What you get
 
-Under `out/`:
+Under `out/lp-verify/`:
 
 - `lab-lp/2026-11-24/`: the OISS store day, `incidents.jsonl` and `evidence.jsonl` with the layout.
 - `lab-lp/evidence/2026-11-24/`: the blurred clips the Evidence records point to.

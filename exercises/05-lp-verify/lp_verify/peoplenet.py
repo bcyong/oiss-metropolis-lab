@@ -17,7 +17,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[3]  # the repo root: models/ is shared with exercise 1
+ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
 MODEL_DIR = ROOT / "models" / "peoplenet"
 LABELS = ("person", "bag", "face")
 INPUT_W, INPUT_H = 960, 544
