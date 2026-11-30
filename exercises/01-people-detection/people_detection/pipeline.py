@@ -24,6 +24,7 @@ from lab.oiss import Day
 
 from lab.detectors.models import Detector
 from lab.perceive.dataset import Scenario, scenario_starts
+from lab.perceive.geometry import point_in_polygon
 from lab.perceive.occupancy import OccupancySeries, Placement, floor_points, merge_views
 from lab.recording import Recorder
 from lab.perceive.store import FloorFrame, camera_id, layout_record
@@ -83,11 +84,13 @@ def run(
                     boxes, ms = detector.infer(image)
                     result.latency_ms.append(ms)
                     dets[name] = boxes
-                people = merge_views(floor_points(dets, cams, frame, placement))
+                points = floor_points(dets, cams, frame, placement)
+                people = merge_views(points)
                 counts = series.add(frame_no, people)
                 truth_world = gt.at(frame_no) if gt else None
+                truth_plan = frame.to_plan(truth_world) if truth_world is not None else None
                 if score is not None:
-                    score.add(zones, people, frame.to_plan(truth_world))
+                    score.add(zones, people, truth_plan)
                 if recorder:
                     for name, image in images.items():
                         truth_px = None
@@ -96,7 +99,7 @@ def run(
                             px = cams[name].project(pts3)
                             truth_px = px[cams[name].in_image(px)]
                         recorder.frame(camera_id(name), when, image, [d for d in dets[name] if d.label == "person"], truth_px)
-                    recorder.json("/floor/people", when, {"people": [{"x": p.x, "y": p.y, "score": p.score, "cameras": list(p.cameras)} for p in people], "zones": counts})
+                    recorder.json("/floor/people", when, floor_message(zones, people, points, dets, truth_plan))
                 result.frames += 1
                 if result.frames % 50 == 0:
                     log(f"  frame {frame_no}: {sum(counts.values())} people")
@@ -114,6 +117,38 @@ def run(
     finally:
         if recorder:
             recorder.close()
+            layout = recorder.write_layout([(z["id"], z.get("name", z["id"])) for z in zones], (frame.width, frame.depth))
+            log(f"Foxglove layout: {layout}")
     folder = day.write(out)
     log(f"wrote {folder}")
     return results
+
+
+def floor_message(zones: list[dict], people, points, dets: dict, truth_plan) -> dict:
+    """One frame on the floor: the people found, per camera what the model found and what
+    reached the floor, and with ground truth, where the tracks put everyone. counts and
+    cameras are lists, in zone and camera order, so Foxglove plots can index them."""
+    msg = {
+        "people": [{"x": p.x, "y": p.y, "score": p.score, "cameras": list(p.cameras)} for p in people],
+        "zones": {},
+        "counts": [],
+        "cameras": [
+            {
+                "camera": camera_id(name),
+                "boxes": sum(d.label == "person" for d in boxes),
+                "onFloor": sum(cam == name for cam, *_ in points),
+            }
+            for name, boxes in dets.items()
+        ],
+    }
+    for z in zones:
+        poly = [(q["x"], q["y"]) for q in z["polygon"]]
+        n = sum(point_in_polygon(p.x, p.y, poly) for p in people)
+        entry = {"zone": z["id"], "people": n}
+        if truth_plan is not None:
+            entry["truth"] = int(sum(point_in_polygon(x, y, poly) for x, y in truth_plan))
+        msg["zones"][z["id"]] = n
+        msg["counts"].append(entry)
+    if truth_plan is not None:
+        msg["truth"] = [{"x": round(float(x), 3), "y": round(float(y), 3)} for x, y in truth_plan]
+    return msg

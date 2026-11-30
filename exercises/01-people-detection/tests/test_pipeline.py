@@ -51,3 +51,28 @@ def test_run_writes_a_valid_store_day_and_scores_against_ground_truth(scenario, 
     assert s["meanPositionErrorM"] < 0.25
     assert (out / "reports" / f"{fx.CASE}-test-blobs.md").read_text().startswith("#")
     assert mcap.stat().st_size > 10_000
+
+    layout = json.loads((tmp_path / "run.layout.json").read_text())
+    text = json.dumps(layout)
+    for cam in fx.CAMS:
+        cid = cam.lower().replace("_", "-")
+        assert f'"/{cid}/image"' in text and f'"/{cid}/people"' in text and f'"/{cid}/ground_truth"' in text
+    assert "/floor/people.counts[0].truth" in text and "/oiss/zone_metrics" in text
+
+
+def test_floor_message_lists_counts_cameras_and_truth():
+    from lab.detectors.boxes import Detection
+    from lab.perceive.occupancy import FloorPoint
+    from people_detection.pipeline import floor_message
+
+    zones = [{"id": "front", "polygon": [{"x": 0, "y": 0}, {"x": 2, "y": 0}, {"x": 2, "y": 2}, {"x": 0, "y": 2}]}]
+    people = [FloorPoint(1.0, 1.0, 0.9, ("C1",))]
+    points = [("C1", 1.0, 1.0, 0.9)]
+    dets = {"C1": [Detection("person", 0.9, 0, 0, 10, 20), Detection("bag", 0.5, 0, 0, 5, 5)], "C2": []}
+    import numpy as np
+
+    msg = floor_message(zones, people, points, dets, np.array([[1.1, 1.0], [5.0, 5.0]]))
+    assert msg["counts"] == [{"zone": "front", "people": 1, "truth": 1}]
+    assert msg["zones"] == {"front": 1}
+    assert msg["cameras"] == [{"camera": "c1", "boxes": 1, "onFloor": 1}, {"camera": "c2", "boxes": 0, "onFloor": 0}]
+    assert len(msg["truth"]) == 2

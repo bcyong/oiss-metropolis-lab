@@ -104,15 +104,26 @@ uv run oiss-validate out/peoplenet/lab-tracking/2026-11-17/store-layout.json out
 
 ## See it
 
-Open `out/peoplenet.mcap` in Foxglove. Each camera has three topics:
+Open `out/peoplenet.mcap` in Foxglove, then load the layout the run wrote beside it,
+`out/peoplenet.layout.json` (Layouts menu, import from file). It's built with the Foxglove SDK's
+`foxglove.layouts` module from the cameras in the recording:
+
+- **Cameras:** one Image panel per camera, with PeopleNet's person boxes in green and the ground
+  truth's people as amber circles.
+- **People in each zone:** the lab's count against the ground truth's, frame by frame.
+- **Person boxes per camera:** which cameras see people and which miss them.
+- **Floor plan now:** the current frame's merged people and ground-truth people, in floor-plan meters.
+- **ZoneMetric records:** each record at its window's time.
+
+The topics behind it:
 
 - `/<camera>/image`: the left sensor frame.
 - `/<camera>/people`: PeopleNet's person boxes, labeled Human with the score.
 - `/<camera>/ground_truth`: where the dataset's tracks put each shopper, projected into the image.
-
-`/floor/people` has the merged floor points and zone counts per frame, and `/oiss/zone_metrics` has
-each ZoneMetric record at its window's time. An Image panel per camera with its people and
-ground_truth topics turned on shows at a glance where detection and truth part ways.
+- `/floor/people`: per frame, the merged people, per-zone counts (`counts`, with `truth` beside
+  them), per-camera boxes and boxes that reached the floor (`cameras`), and the ground truth's floor
+  points (`truth`).
+- `/oiss/zone_metrics`: each ZoneMetric record.
 
 ## Read the score
 
@@ -129,13 +140,16 @@ The count numbers are the ones a store operator cares about: a staffing or queue
 
 1. **Bench the execution providers.** `uv run python -m people_detection bench 007_site03_sparse_tracks --models peoplenet --providers cpu,coreml`
    writes `out/reports/latency.md` with network and end-to-end milliseconds per image.
-2. **Move the anchor.** These cameras look nearly straight down, so the box center at torso height
+2. **Lower the threshold.** PeopleNet's person cut-off is 0.4. Ceiling cameras see shoppers from
+   above, which PeopleNet sees less of in training, so try `--threshold 0.2` and watch recall and
+   precision trade off in the report.
+3. **Move the anchor.** These cameras look nearly straight down, so the box center at torso height
    (`--anchor center --height 0.9`, the default) should place people better than the box bottom on the
    floor (`--anchor bottom --height 0`). Run both and compare the position error.
-3. **Draw zones.** The store has one zone, `sales-floor`, over the tracked area. Add
+4. **Draw zones.** The store has one zone, `sales-floor`, over the tracked area. Add
    `zones/site03_scene03.zones.json` in this folder to count by aisle or by the entrance instead;
    [zones/README.md](zones/README.md) has the format. Exercise 2 builds on this.
-4. **Try PeopleNet Transformer v2.** Fetch it with `uv run python -m lab.detectors.fetch peoplenet-transformer`
+5. **Try PeopleNet Transformer v2.** Fetch it with `uv run python -m lab.detectors.fetch peoplenet-transformer`
    (about 200 MB), check its labels with `inspect`, then run with `--model peoplenet-transformer` and bench
    both models. It's a DINO detector with a FAN-Small backbone: slower, and expected to do better on
    crowded and partly hidden shoppers.
@@ -145,14 +159,10 @@ The count numbers are the ones a store operator cares about: a staffing or queue
 The code was built and tested without the dataset or the model, on a made-up two-camera store in
 `lab/perceive/synthetic.py`. These need your first run to confirm:
 
-- **Ground-truth timing:** the tracks are read as starting at the first video frame. If the ground-truth
-  overlay in Foxglove runs ahead of or behind the shoppers, this is why.
-- **Which sensor is left:** the left half of each side-by-side stereo frame is taken to be the camera's
-  first sensor, whose calibration places the camera. If boxes land on the floor a stereo baseline
-  (about 15 cm) off, it's the other half.
-- **PeopleNet's tensors:** the decoder finds the outputs by name or channel count, and assumes the usual
-  DetectNet_v2 settings (stride 16, box scale 35, offset 0.5). `inspect` shows the tensors; boxes that are
-  the wrong size in Foxglove point here.
+- **Recall:** the first 60-frame run of `007_site03_sparse_tracks` on a Mac matched 86% of its points to
+  a shopper, within 0.17 m on average, so the camera geometry, the ground-truth timing and the sensor
+  half line up, and PeopleNet's tensors match its config. But it found only 1 shopper in 5 (recall 0.2).
+  The layout's per-camera plot and `--threshold` are where to look next.
 - **The transformer's input:** ImageNet normalization is assumed, and its labels come from the file in its
   download. Its model card lists more output classes than labels, so check `inspect` before a run.
 - **Core ML:** whether Core ML takes every layer of the model, or hands some back to the CPU. The

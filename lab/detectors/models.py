@@ -13,7 +13,7 @@ class order; PeopleNet's own labels.txt lists person, bag, face.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
@@ -101,8 +101,18 @@ def read_labels(spec: ModelSpec, onnx_path: Path) -> tuple[str, ...]:
 class Detector:
     """One model on one ONNX Runtime execution provider."""
 
-    def __init__(self, spec: ModelSpec, provider: str = "cpu", onnx_path: Path | None = None, session=None, labels=None):
+    def __init__(
+        self,
+        spec: ModelSpec,
+        provider: str = "cpu",
+        onnx_path: Path | None = None,
+        session=None,
+        labels=None,
+        threshold: float | None = None,
+    ):
+        """threshold, when given, replaces the model's default score cut-off for person."""
         self.spec = spec
+        self.threshold = threshold
         if session is None:
             import onnxruntime as ort
 
@@ -127,6 +137,8 @@ class Detector:
         n = len(self.labels)
         if self.spec.kind == "grid":
             dec = GridDecoder(labels=self.labels, input_size=(self.spec.preprocess.width, self.spec.preprocess.height))
+            if self.threshold is not None:
+                dec = replace(dec, thresholds={**dec.thresholds, "person": self.threshold})
 
             def channels(shape):
                 return [s for s in shape if isinstance(s, int)]
@@ -139,6 +151,8 @@ class Detector:
             return lambda outs, size: dec.decode(outs[i_cov], outs[i_bbox], size)
 
         dec = QueryDecoder(labels=self.labels)
+        if self.threshold is not None:
+            dec = replace(dec, thresholds={**dec.thresholds, "person": self.threshold})
         logits = next((k for k in shapes if "logit" in k.lower()), None) or next(
             k for k, s in shapes.items() if s[-1] != 4
         )

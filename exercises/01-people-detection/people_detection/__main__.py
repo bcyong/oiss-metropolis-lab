@@ -29,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("scenarios", nargs="+", help="testcase folder names, such as 006_site03_tracks")
     r.add_argument("--model", choices=sorted(SPECS), default="peoplenet")
     r.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
+    r.add_argument("--threshold", type=float, help="person score cut-off (PeopleNet's default is 0.4)")
     r.add_argument("--data", type=Path, default=DATA)
     r.add_argument("--out", type=Path, help="default out/<model>")
     r.add_argument("--start", default=DEFAULT_START, help="lab-day time of the first scenario's first frame")
@@ -61,7 +62,7 @@ def _run(args) -> int:
 
     if args.cmd == "run":
         scenarios = [Scenario(args.data, name) for name in args.scenarios]
-        detector = Detector(SPECS[args.model], args.provider)
+        detector = Detector(SPECS[args.model], args.provider, threshold=args.threshold)
         print(f"{detector.spec.name} on {', '.join(detector.providers)}")
         out = args.out or ROOT / "out" / args.model
         results = run(
