@@ -2,7 +2,7 @@ import pytest
 
 from lab.oiss import InvalidRecord, check, make_record, source_for
 from lab.oiss.example import START, layout
-from lab.oiss.pin import OISS_REF
+from lab.oiss.pin import OISS_TAG
 
 
 def zone_metric(**overrides):
@@ -28,7 +28,7 @@ def test_envelope_fields():
     assert r["type"] == "oiss.ZoneMetric"
     assert r["oissversion"] == "0.2"
     assert r["oissprivacy"] == "aggregate"
-    assert r["dataschema"].endswith(f"/{OISS_REF}/schemas/v0.2/zone-metric.schema.json")
+    assert r["dataschema"].endswith(f"/oiss/{OISS_TAG}/schemas/v0.2/zone-metric.schema.json")
     assert r["data"]["provenance"] == {"system": "oiss-metropolis-lab", "synthetic": True}
     check(r)
 
