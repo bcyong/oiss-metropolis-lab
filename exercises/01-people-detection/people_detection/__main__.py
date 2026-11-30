@@ -7,7 +7,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from .align import align, markdown as align_markdown
+from .align import align, markdown as align_markdown, steps_markdown
 from .bench import bench, frames_for_bench, markdown as bench_markdown
 from lab.detectors.ignore import (
     GROUP_IOU,
@@ -112,6 +112,7 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--data", type=Path, default=DATA)
     a.add_argument("--ignore", type=Path, help="drop person boxes in this file's ignore zones")
     a.add_argument("--out", type=Path, help="default out/<model>/reports/align-<scenario>.md")
+    a.add_argument("--camera", help="also list this camera's points frame by frame, with each one's step to the truth")
 
     args = p.parse_args(argv)
     try:
@@ -170,6 +171,11 @@ def _run(args) -> int:
         out = args.out or ROOT / "out" / args.model / "reports" / f"align-{args.scenario}.md"
         out.parent.mkdir(parents=True, exist_ok=True)
         text = align_markdown(args.scenario, detector.spec.name, args.frames, rows)
+        if args.camera:
+            row = next((r for r in rows if r["camera"] == args.camera), None)
+            if row is None:
+                raise ValueError(f"no camera {args.camera} in {args.scenario}")
+            text += "\n" + steps_markdown(row)
         out.write_text(text)
         out.with_suffix(".json").write_text(json.dumps(rows, indent=2) + "\n")
         print(text)

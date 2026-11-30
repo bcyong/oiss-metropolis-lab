@@ -197,6 +197,12 @@ def test_align_finds_every_camera_in_step(scenario):
     assert [r["bestShift"] for r in rows if r["points"]] == [0] * sum(1 for r in rows if r["points"])
     assert all(r["withinAt0"] > 0.8 for r in rows if r["points"])
     assert "| Camera | Points |" in markdown(fx.CASE, "Blob finder", 20, rows)
+    assert all(r["spreadM"] < 0.3 for r in rows if r["points"])  # the blob finder's error is small and steady
+
+    from people_detection.align import steps_markdown
+
+    cam = next(r for r in rows if r["points"])
+    assert len(cam["steps"]) == cam["points"] and "| Frame |" in steps_markdown(cam)
 
 
 def test_align_finds_a_camera_running_late(scenario):

@@ -83,6 +83,16 @@ def align(
         if wb - w0 < MIN_GAIN and m0 - mb < MIN_GAIN_M:
             best = 0
         off = nearest(pts, 0)
+        step = np.median(off, axis=0)
+        # how far each point's step strays from the median step: small means a steady offset
+        spread = float(np.median(np.hypot(*(off - step).T))) if len(off) else 0.0
+        steps = []
+        for f, x, y in pts:
+            t = at(f)
+            if len(t):
+                d = t - [x, y]
+                dx, dy = d[int(np.argmin(np.hypot(d[:, 0], d[:, 1])))]
+                steps.append({"frame": f, "x": round(x, 2), "y": round(y, 2), "dx": round(float(dx), 2), "dy": round(float(dy), 2)})
         rows.append(
             {
                 "camera": cam,
@@ -94,7 +104,9 @@ def align(
                 "medianMAt0": round(by_shift[0][1], 2),
                 "medianMAtBest": round(by_shift[best][1], 2),
                 # from the camera's point to the nearest track point, so the point sits the other way
-                "towardTruthM": [round(float(v), 2) for v in np.median(off, axis=0)],
+                "towardTruthM": [round(float(v), 2) for v in step],
+                "spreadM": round(spread, 2),
+                "steps": steps,
             }
         )
     return rows
@@ -107,24 +119,37 @@ def markdown(scenario: str, model: str, frames: int, rows: list[dict]) -> str:
         f"{frames} frames. Each camera's own floor points against the ground truth, with its frames shifted "
         f"(a shift of +3 compares frame 10 with the truth at frame 13). Within means within {RADIUS} m of a "
         "tracked shopper. Toward truth is the median step, in meters on the floor plan, from a camera's point "
-        "to the nearest shopper with no shift.",
+        "to the nearest shopper with no shift, and spread how far a typical point's step strays from it: a "
+        "spread well under the step means a steady offset.",
         "",
-        "| Camera | Points | Within (no shift) | Median m (no shift) | Best shift | Within (best) | Median m (best) | Toward truth x, y |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Camera | Points | Within (no shift) | Median m (no shift) | Best shift | Within (best) | Median m (best) | Toward truth x, y | Spread m |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         if not r["points"]:
-            lines.append(f"| {r['camera']} | 0 | | | | | | |")
+            lines.append(f"| {r['camera']} | 0 | | | | | | | |")
             continue
         tx, ty = r["towardTruthM"]
         lines.append(
             f"| {r['camera']} | {r['points']} | {r['withinAt0']:.0%} | {r['medianMAt0']} | "
             f"{r['bestShift']:+d} ({r['bestShiftS']:+.2f} s) | {r['withinAtBest']:.0%} | {r['medianMAtBest']} | "
-            f"{tx:+.2f}, {ty:+.2f} |"
+            f"{tx:+.2f}, {ty:+.2f} | {r['spreadM']} |"
         )
     lines += [
         "",
         "A camera that only lines up after a shift is out of step with the others. One that no shift helps, "
         "with a steady step toward the truth, has calibration that doesn't match the floor.",
     ]
+    return "\n".join(lines) + "\n"
+
+
+def steps_markdown(row: dict) -> str:
+    """One camera's points frame by frame: where it put a shopper and the step to the nearest one."""
+    lines = [
+        f"{row['camera']}: each point on the floor plan and the step to the nearest tracked shopper (m)",
+        "",
+        "| Frame | x | y | Step x | Step y |",
+        "|---|---|---|---|---|",
+    ]
+    lines += [f"| {p['frame']} | {p['x']} | {p['y']} | {p['dx']:+.2f} | {p['dy']:+.2f} |" for p in row.get("steps", [])]
     return "\n".join(lines) + "\n"
