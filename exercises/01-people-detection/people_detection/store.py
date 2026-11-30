@@ -5,7 +5,7 @@ in meters. The Perceive world frame is also right-handed with z up, so the lab m
 origin to the corner of the scene's tracked floor area and keeps the axes: OISS x is
 world x minus the area's left edge, OISS y is world y minus its top edge.
 
-Zones come from stores/lab-tracking/<scene>.zones.json, drawn in OISS floor coordinates.
+Zones come from this exercise's zones/<scene>.zones.json, drawn in OISS floor coordinates.
 Without one the store gets a single sales-floor zone over the whole tracked area, which is
 all Ex 1 needs; Ex 2 draws the entrance and aisle zones.
 """
@@ -26,7 +26,7 @@ from .geometry import Camera, point_in_polygon
 from .perceive import Scenario
 
 STORE = "lab-tracking"
-STORES_DIR = Path(__file__).resolve().parents[2] / "stores" / STORE
+STORES_DIR = Path(__file__).resolve().parents[1] / "zones"
 
 
 @dataclass(frozen=True)

@@ -2,10 +2,10 @@
 
 DeepStream's nvinfer plugin normally hides three steps: preprocessing, the network, and
 decoding its raw tensors into boxes. Here each is explicit. Tensor names are read from
-the model file rather than assumed, and `python -m lab.detect inspect` prints them, which
+the model file rather than assumed, and `python -m people_detection inspect` prints them, which
 is what Netron would show.
 
-Models are downloaded by scripts/fetch/peoplenet.py into models/<key>/ (git ignores it,
+Models are downloaded by fetch/peoplenet.py into models/<key>/ (git ignores it,
 since NGC's license covers redistribution). A labels file next to the .onnx sets the
 class order; PeopleNet's own labels.txt lists person, bag, face.
 """
@@ -25,7 +25,7 @@ from .peoplenet import GridDecoder
 from .preprocess import IMAGENET_MEAN, IMAGENET_STD, Preprocess, to_tensor
 from .transformer import QueryDecoder
 
-MODELS_DIR = Path(__file__).resolve().parents[2] / "models"
+MODELS_DIR = Path(__file__).resolve().parents[3] / "models"  # shared by every exercise
 
 PROVIDERS = {
     "cpu": ["CPUExecutionProvider"],
@@ -79,7 +79,7 @@ def find_onnx(spec: ModelSpec, folder: Path | None = None) -> Path:
     folder = folder or spec.folder
     found = sorted(folder.rglob("*.onnx")) if folder.exists() else []
     if not found:
-        raise FileNotFoundError(f"no .onnx under {folder}. Run: uv run python scripts/fetch/peoplenet.py {spec.key}")
+        raise FileNotFoundError(f"no .onnx under {folder}. Run: uv run python exercises/01-people-detection/fetch/peoplenet.py {spec.key}")
     # The transformer ships op12 and op17 exports; ONNX Runtime takes the newer one.
     found.sort(key=lambda p: ("op17" not in p.name, p.name))
     return found[0]
@@ -93,7 +93,7 @@ def read_labels(spec: ModelSpec, onnx_path: Path) -> tuple[str, ...]:
     if spec.default_labels is None:
         raise FileNotFoundError(
             f"{spec.name} needs its labels file (one class per line, in output order) next to {onnx_path.name}. "
-            "Its NGC download includes one; `python -m lab.detect inspect` shows the class count."
+            "Its NGC download includes one; `python -m people_detection inspect` shows the class count."
         )
     return spec.default_labels
 

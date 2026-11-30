@@ -3,10 +3,10 @@
 import numpy as np
 import pytest
 
-from lab.detect.boxes import Detection, nms, nms_per_class
-from lab.detect.peoplenet import GridDecoder
-from lab.detect.preprocess import IMAGENET_MEAN, IMAGENET_STD, Preprocess, left_half, to_tensor
-from lab.detect.transformer import QueryDecoder
+from people_detection.boxes import Detection, nms, nms_per_class
+from people_detection.peoplenet import GridDecoder
+from people_detection.preprocess import IMAGENET_MEAN, IMAGENET_STD, Preprocess, left_half, to_tensor
+from people_detection.transformer import QueryDecoder
 
 
 def encode_grid(boxes, labels=("person", "bag", "face"), size=(960, 544), stride=16, norm=35.0, score=0.9):

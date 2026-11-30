@@ -4,7 +4,7 @@ Perceive frames are stereo pairs side by side, so the lab uses the left half onl
 Both PeopleNet models take 960x544 RGB in NCHW order. DetectNet_v2 PeopleNet scales pixels
 by 1/255 with no mean subtraction (its NGC model card). The transformer is a TAO DINO
 model; TAO's DINO normalizes with the ImageNet mean and standard deviation after the
-1/255 scale. Check both against the model files with `python -m lab.detect inspect`.
+1/255 scale. Check both against the model files with `python -m people_detection inspect`.
 """
 
 from __future__ import annotations

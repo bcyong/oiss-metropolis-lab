@@ -14,8 +14,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from lab.detect.boxes import Detection
-from lab.detect.geometry import KK
+from people_detection.boxes import Detection
+from people_detection.geometry import KK
 
 W, H = 896, 672
 FOCAL = 500.0

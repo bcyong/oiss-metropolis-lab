@@ -8,10 +8,10 @@ from datetime import datetime
 import numpy as np
 import pytest
 
-from lab.detect.models import Detector, SPECS
-from lab.detect.occupancy import FloorPoint, OccupancySeries, merge_views
-from lab.detect.perceive import Scenario
-from lab.detect.pipeline import run
+from people_detection.models import Detector, SPECS
+from people_detection.occupancy import FloorPoint, OccupancySeries, merge_views
+from people_detection.perceive import Scenario
+from people_detection.pipeline import run
 from lab.oiss import check
 
 import perceive_fixture as fx

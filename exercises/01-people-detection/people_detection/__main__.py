@@ -1,4 +1,4 @@
-"""Command line for exercise 1. Run `uv run python -m lab.detect --help`."""
+"""Command line for exercise 1. Run `uv run python -m people_detection --help`."""
 
 from __future__ import annotations
 
@@ -13,13 +13,13 @@ from .occupancy import Placement
 from .perceive import Scenario
 from .pipeline import run
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
 DATA = ROOT / "data" / "perceive"
 DEFAULT_START = "2026-11-17T09:00:00-08:00"
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python -m lab.detect", description=__doc__)
+    p = argparse.ArgumentParser(prog="python -m people_detection", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
 
     i = sub.add_parser("inspect", help="print a model's input and output tensors (what Netron shows)")

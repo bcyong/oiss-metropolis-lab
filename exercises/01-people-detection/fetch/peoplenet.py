@@ -1,7 +1,7 @@
 """Fetch NVIDIA PeopleNet and PeopleNet Transformer v2 from the NGC catalog.
 
-    uv run python scripts/fetch/peoplenet.py                 # both
-    uv run python scripts/fetch/peoplenet.py peoplenet
+    uv run python fetch/peoplenet.py                 # both
+    uv run python fetch/peoplenet.py peoplenet
 
   peoplenet              nvidia/tao/peoplenet:deployable_quantized_onnx_v2.6.3
                          DetectNet_v2 on ResNet34, 960x544 RGB, person/bag/face
@@ -26,10 +26,10 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "exercises" / "01-people-detection"))
 
-from lab.detect.models import SPECS  # noqa: E402
+from people_detection.models import SPECS  # noqa: E402
 
 
 def urls(ngc: str, version: str) -> list[str]:

@@ -1,7 +1,7 @@
 """Read the Perceive multiview retail tracking dataset (CC BY-NC 4.0).
 
 The dataset lives on Hugging Face as prcvlabs/multiview-retail-tracking and is fetched to
-data/perceive by scripts/fetch/perceive.py. The parts used here:
+data/perceive by fetch/perceive.py. The parts used here:
 
   testcases/<name>/manifest.json      scene key and one video per stereo camera
   testcases/<name>/C<id>_v<k>.mp4     1792x672 side-by-side stereo, 15 fps
@@ -104,7 +104,7 @@ class Scenario:
             return _load(exact)
         found = sorted(scenes.glob(f"{self.scene_key}*.json"))
         if not found:
-            raise FileNotFoundError(f"no scene file for {self.scene_key} in {scenes}. Run scripts/fetch/perceive.py.")
+            raise FileNotFoundError(f"no scene file for {self.scene_key} in {scenes}. Run exercises/01-people-detection/fetch/perceive.py.")
         return _load(found[0])
 
     @property
@@ -158,7 +158,7 @@ class Scenario:
         try:
             for name, cap in caps.items():
                 if not cap.isOpened():
-                    raise FileNotFoundError(f"cannot open {self.video(name)}. Run scripts/fetch/perceive.py.")
+                    raise FileNotFoundError(f"cannot open {self.video(name)}. Run exercises/01-people-detection/fetch/perceive.py.")
             n = 0
             frame_no = 0
             while limit is None or n < limit:

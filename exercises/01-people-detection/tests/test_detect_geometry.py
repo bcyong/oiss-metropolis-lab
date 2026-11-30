@@ -5,9 +5,9 @@ from datetime import datetime
 import numpy as np
 import pytest
 
-from lab.detect.geometry import Pose, lift, point_in_polygon, quat_rotate
-from lab.detect.perceive import Scenario
-from lab.detect.store import FloorFrame, layout_record
+from people_detection.geometry import Pose, lift, point_in_polygon, quat_rotate
+from people_detection.perceive import Scenario
+from people_detection.store import FloorFrame, layout_record
 from lab.oiss import check
 
 import perceive_fixture as fx
