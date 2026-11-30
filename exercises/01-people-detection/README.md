@@ -21,14 +21,14 @@ points go only to an optional MCAP recording on your own disk.
 
 ## What's in this folder
 
-- **`people_detection/`:** the pipeline, scoring and latency bench, run as `uv run python -m people_detection`.
+- **`people_detection/`:** the pipeline, scoring, detection-settings sweep and latency bench, run as `uv run python -m people_detection`.
 - **`zones/`:** optional zone files for the store.
 - **`tests/`:** an end-to-end test that runs in CI without the dataset or the model.
 
 It builds on code the exercises share, under the repo's `lab/`:
 
 - **`lab/detectors`:** PeopleNet and PeopleNet Transformer v2 on ONNX Runtime, their decoders and
-  their download.
+  their download, and the threshold, letterbox and rotation options.
 - **`lab/perceive`:** the Perceive dataset reader and camera model, the lab-tracking store, zone
   counting into ZoneMetric records, and the dataset download.
 - **`lab/recording.py`:** the MCAP recording for Foxglove.
@@ -140,9 +140,23 @@ The count numbers are the ones a store operator cares about: a staffing or queue
 
 1. **Bench the execution providers.** `uv run python -m people_detection bench 007_site03_sparse_tracks --models peoplenet --providers cpu,coreml`
    writes `out/reports/latency.md` with network and end-to-end milliseconds per image.
-2. **Lower the threshold.** PeopleNet's person cut-off is 0.4. Ceiling cameras see shoppers from
-   above, which PeopleNet sees less of in training, so try `--threshold 0.2` and watch recall and
-   precision trade off in the report.
+2. **Fit PeopleNet to ceiling cameras.** PeopleNet learned people seen from the side, upright in the
+   frame. These cameras look nearly straight down, so shoppers lie along lines out from the image
+   center, and stretching the 4:3 sensor to PeopleNet's 16:9 input squashes them too. Three fixes on
+   the input, all in `lab/detectors` for any exercise to use:
+   - `--threshold 0.2`: a lower person cut-off than PeopleNet's 0.4.
+   - `--letterbox`: pad the frame to 16:9 instead of stretching it.
+   - `--rotations 0,90,180,270`: also detect on the frame turned three ways and merge the boxes, so
+     anyone upright in some view is found. Each turn is one more network pass.
+
+   The sweep scores every combination against the ground truth and names the best:
+
+   ```sh
+   uv run python -m people_detection sweep 007_site03_sparse_tracks --provider coreml
+   ```
+
+   It writes `out/peoplenet/reports/sweep-007_site03_sparse_tracks.md`. Each view setup runs the
+   network once, and the other thresholds replay its boxes.
 3. **Move the anchor.** These cameras look nearly straight down, so the box center at torso height
    (`--anchor center --height 0.9`, the default) should place people better than the box bottom on the
    floor (`--anchor bottom --height 0`). Run both and compare the position error.

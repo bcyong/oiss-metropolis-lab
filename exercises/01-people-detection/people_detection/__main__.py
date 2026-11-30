@@ -9,9 +9,12 @@ from pathlib import Path
 
 from .bench import bench, frames_for_bench, markdown as bench_markdown
 from lab.detectors.models import SPECS, Detector, describe
+from lab.detectors.views import parse_rotations, with_views
 from lab.perceive.occupancy import Placement
 from lab.perceive.dataset import Scenario
 from .pipeline import run
+from .sweep import markdown as sweep_markdown
+from .sweep import sweep
 
 ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
 DATA = ROOT / "data" / "perceive"
@@ -30,6 +33,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--model", choices=sorted(SPECS), default="peoplenet")
     r.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
     r.add_argument("--threshold", type=float, help="person score cut-off (PeopleNet's default is 0.4)")
+    r.add_argument("--letterbox", action="store_true", help="pad frames to the model's shape instead of stretching them")
+    r.add_argument("--rotations", type=parse_rotations, default=(0,), help="also detect on turned frames, such as 0,90,180,270")
     r.add_argument("--data", type=Path, default=DATA)
     r.add_argument("--out", type=Path, help="default out/<model>")
     r.add_argument("--start", default=DEFAULT_START, help="lab-day time of the first scenario's first frame")
@@ -38,6 +43,16 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--limit", type=int, help="stop after this many frames per scenario")
     r.add_argument("--anchor", choices=["center", "bottom"], default="center")
     r.add_argument("--height", type=float, default=0.9, help="meters above the floor the anchor is taken to be")
+
+    w = sub.add_parser("sweep", help="score thresholds, letterboxing and rotations against ground truth")
+    w.add_argument("scenario")
+    w.add_argument("--model", choices=sorted(SPECS), default="peoplenet")
+    w.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
+    w.add_argument("--data", type=Path, default=DATA)
+    w.add_argument("--limit", type=int, default=30, help="frames per setting")
+    w.add_argument("--thresholds", default="0.4,0.2,0.1")
+    w.add_argument("--start", default=DEFAULT_START)
+    w.add_argument("--out", type=Path, help="default out/<model>/reports/sweep-<scenario>.md")
 
     b = sub.add_parser("bench", help="time each model on each execution provider")
     b.add_argument("scenario")
@@ -62,7 +77,11 @@ def _run(args) -> int:
 
     if args.cmd == "run":
         scenarios = [Scenario(args.data, name) for name in args.scenarios]
-        detector = Detector(SPECS[args.model], args.provider, threshold=args.threshold)
+        detector = with_views(
+            Detector(SPECS[args.model], args.provider, threshold=args.threshold),
+            letterbox=args.letterbox,
+            rotations=args.rotations,
+        )
         print(f"{detector.spec.name} on {', '.join(detector.providers)}")
         out = args.out or ROOT / "out" / args.model
         results = run(
@@ -83,6 +102,28 @@ def _run(args) -> int:
                     f"{z} {v['countMAE']}" for z, v in res.score["zones"].items()
                 )
             print(line)
+        return 0
+
+    if args.cmd == "sweep":
+        scenario = Scenario(args.data, args.scenario)
+        if scenario.ground_truth is None:
+            raise ValueError(f"{args.scenario} has no ground truth to score against")
+        print(f"sweeping {SPECS[args.model].name} on {args.provider} over {args.limit or 'all'} frames of {args.scenario}")
+        rows = sweep(
+            scenario,
+            args.model,
+            args.provider,
+            datetime.fromisoformat(args.start),
+            limit=args.limit,
+            thresholds=tuple(float(t) for t in args.thresholds.split(",")),
+        )
+        out = args.out or ROOT / "out" / args.model / "reports" / f"sweep-{args.scenario}.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        text = sweep_markdown(args.scenario, SPECS[args.model].name, args.limit, rows)
+        out.write_text(text)
+        out.with_suffix(".json").write_text(json.dumps(rows, indent=2) + "\n")
+        print(text)
+        print(f"wrote {out}")
         return 0
 
     scenario = Scenario(args.data, args.scenario)

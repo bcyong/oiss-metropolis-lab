@@ -83,3 +83,15 @@ def test_floor_message_lists_counts_cameras_and_truth():
     assert msg["zones"] == {"front": 1}
     assert msg["cameras"] == [{"camera": "c1", "boxes": 1, "onFloor": 1}, {"camera": "c2", "boxes": 0, "onFloor": 0}]
     assert len(msg["truth"]) == 2
+
+
+def test_sweep_scores_every_setup_and_threshold(scenario):
+    from people_detection.sweep import SETUPS, markdown, sweep
+
+    rows = sweep(scenario, "peoplenet", "cpu", START, limit=10, thresholds=(0.9, 0.5), detector_factory=lambda t: fx.BlobDetector(), log=lambda *_: None)
+    assert [(r["setup"], r["threshold"]) for r in rows] == [(name, t) for name, *_ in SETUPS for t in (0.5, 0.9)]
+    plain = rows[0]
+    assert plain["recall"] == pytest.approx(1.0) and plain["precision"] == pytest.approx(1.0)
+    strict = rows[1]  # the blobs score 0.8, so a 0.9 cut-off drops them all
+    assert strict["recall"] == 0.0
+    assert "**(best)**" in markdown(fx.CASE, "Blob finder", 10, rows)

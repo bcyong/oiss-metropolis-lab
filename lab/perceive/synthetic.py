@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 
 from lab.detectors.boxes import Detection
+from lab.detectors.preprocess import Preprocess
 from .geometry import KK
 
 W, H = 896, 672
@@ -111,6 +112,7 @@ def write(root: Path) -> Path:
 
 
 class BlobSpec:
+    preprocess = Preprocess()  # the shape views letterbox to, as for PeopleNet
     key = "test-blobs"
     name = "Blob finder"
     version = "0.0"
