@@ -213,8 +213,10 @@ The code was built and tested without the dataset or the model, on a made-up two
   a shopper, within 0.17 m on average, so the camera geometry, the ground-truth timing and the sensor
   half line up, and PeopleNet's tensors match its config. But it found only 1 shopper in 5 (recall 0.2).
   The best detection settings, four turns at 0.4, brought F1 to 0.5. Four cameras then placed every
-  box on a shopper; the misses were a lamp and a privacy blur (ignore zones handle those), and
-  `C0001020_v1`, `C0001025_v1` and `C0001053_v5` not finding the shopper each has in view.
+  box on a shopper; the misses were a lamp and a privacy blur, and `C0001020_v1`, `C0001025_v1` and
+  `C0001053_v5` not finding the shopper each has in view. Ignore zones for the lamp and the blur
+  raised F1 to 0.595, but the count MAE rose from 0.333 to 0.617: the false boxes had been making up
+  for missed shoppers in the count. Those three cameras' misses are what's left.
 - **The transformer's input:** ImageNet normalization is assumed, and its labels come from the file in its
   download. Its model card lists more output classes than labels, so check `inspect` before a run.
 - **Core ML:** whether Core ML takes every layer of the model, or hands some back to the CPU. The
