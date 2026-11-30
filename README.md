@@ -65,7 +65,7 @@ Code more than one exercise needs goes in `lab/`. Downloads go to the repo's `da
 | # | Exercise | OISS records | Status |
 |---|----------|--------------|--------|
 | 1 | [People detection on store cameras](exercises/01-people-detection/) | ZoneMetric | Ready to run |
-| 2 | Tracking, zones and queue analytics | ZoneMetric | Not started |
+| 2 | [Tracking, zones and queue analytics](exercises/02-tracking-zones/) | ZoneMetric | Ready to run |
 | 3 | Multi-camera tracking on the floor plan | ShopperPath | Not started |
 | 4 | Shelf detection and planogram compliance | ShelfObservation | Not started |
 | 5 | Loss prevention verification | Incident, Evidence | Not started |
