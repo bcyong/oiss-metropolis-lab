@@ -1,0 +1,29 @@
+"""Floor points merged across cameras, and zone counts rolled into clock-aligned windows."""
+
+from datetime import datetime
+
+import pytest
+
+from lab.oiss import check
+from lab.perceive.occupancy import FloorPoint, OccupancySeries, merge_views
+
+
+def test_a_person_seen_by_two_cameras_counts_once():
+    a = ("a", 1.0, 1.0, 0.9)
+    b = ("b", 1.3, 1.1, 0.6)
+    c = ("a", 1.2, 1.0, 0.8)  # same camera as a: a second person, not a second view
+    merged = sorted(merge_views([a, b, c]), key=lambda p: p.cameras)
+    assert [p.cameras for p in merged] == [("a",), ("a", "b")]
+    assert merged[1].x == pytest.approx((1.2 * 0.8 + 1.3 * 0.6) / 1.4)  # b joins the nearer group
+
+
+def test_windows_follow_the_clock():
+    zones = [{"id": "z", "polygon": [{"x": 0, "y": 0}, {"x": 9, "y": 0}, {"x": 9, "y": 9}, {"x": 0, "y": 9}]}]
+    series = OccupancySeries(zones, datetime.fromisoformat("2026-11-17T09:00:30-08:00"), 1.0)
+    for f in range(90):
+        series.add(f, [FloorPoint(1, 1, 0.5, ("a",))] * (2 if f >= 30 else 1))
+    recs = series.records(model={"name": "m", "version": "1"}, scenario="900")
+    assert [r["data"]["window"]["start"][11:19] for r in recs] == ["09:00:30", "09:01:00"]
+    assert [r["data"]["metrics"]["peakOccupancy"] for r in recs] == [1, 2]
+    for r in recs:
+        check(r)
