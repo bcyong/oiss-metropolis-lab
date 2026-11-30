@@ -15,7 +15,7 @@ A 200 answer is a zip archive of results. Its contents aren't documented, so cal
 the raw zip (see cache) and parse it separately.
 
 Needs NVIDIA_API_KEY in the environment (an API key from build.nvidia.com). The transport
-is plain urllib, and tests swap it for a fake one.
+is urllib with certifi's root certificates (lab.net), and tests swap it for a fake one.
 """
 
 from __future__ import annotations
@@ -29,6 +29,8 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping
+
+from lab.net import urlopen
 
 ASSETS = "https://api.nvcf.nvidia.com/v2/nvcf/assets"
 STATUS = "https://api.nvcf.nvidia.com/v2/nvcf/pexec/status/"
@@ -53,7 +55,7 @@ Transport = Callable[[str, str, Mapping[str, str], bytes | None], Response]
 def urllib_transport(method: str, url: str, headers: Mapping[str, str], body: bytes | None) -> Response:
     req = urllib.request.Request(url, data=body, headers=dict(headers), method=method)
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:
+        with urlopen(req, timeout=120) as r:
             return Response(r.status, dict(r.headers), r.read())
     except urllib.error.HTTPError as e:
         return Response(e.code, dict(e.headers or {}), e.read())

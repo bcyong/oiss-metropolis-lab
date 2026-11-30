@@ -19,8 +19,9 @@ import argparse
 import re
 import shutil
 import tarfile
-import urllib.request
 from pathlib import Path
+
+from lab.net import urlopen
 
 ROOT = Path(__file__).resolve().parents[3]
 URLS = [
@@ -63,7 +64,7 @@ def main() -> None:
         for url in URLS:
             print(f"GET {url} (13.6 GB, streamed)")
             try:
-                with urllib.request.urlopen(url, timeout=60) as r:
+                with urlopen(url, timeout=60) as r:
                     kept = _extract(r, args.dest, args.split)
                 break
             except OSError as e:

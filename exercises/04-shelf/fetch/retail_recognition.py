@@ -18,9 +18,10 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-import urllib.request
 import zipfile
 from pathlib import Path
+
+from lab.net import download
 
 ROOT = Path(__file__).resolve().parents[3]
 NGC = "nvidia/tao/retail_object_recognition"
@@ -49,8 +50,10 @@ def main() -> None:
             for url in urls():
                 print(f"GET {url}")
                 try:
-                    with urllib.request.urlopen(url) as r, open(archive, "wb") as f:
-                        shutil.copyfileobj(r, f)
+                    download(url, archive, timeout=300)
+                    if not zipfile.is_zipfile(archive):
+                        archive.unlink()
+                        raise ValueError("the reply wasn't a zip")
                     break
                 except Exception as e:  # try the next URL form
                     print(f"  {e}")

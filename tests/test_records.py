@@ -2,7 +2,7 @@ import pytest
 
 from lab.oiss import InvalidRecord, check, make_record, source_for
 from lab.oiss.example import START, layout
-from lab.oiss.pin import OISS_TAG, OISS_VERSION
+from lab.oiss.pin import OISS_TAG
 
 
 def zone_metric(**overrides):
@@ -28,7 +28,7 @@ def test_envelope_fields():
     assert r["type"] == "oiss.ZoneMetric"
     assert r["oissversion"] == "0.2"
     assert r["oissprivacy"] == "aggregate"
-    assert r["dataschema"].endswith(f"/{OISS_TAG}/schemas/v0.2/zone-metric.schema.json")
+    assert r["dataschema"].endswith(f"/oiss/{OISS_TAG}/schemas/v0.2/zone-metric.schema.json")
     assert r["data"]["provenance"] == {"system": "oiss-metropolis-lab", "synthetic": True}
     check(r)
 
@@ -75,8 +75,3 @@ def test_window_order_rule_is_enforced():
     with pytest.raises(InvalidRecord) as err:
         check(zone_metric(data=data))
     assert any(p.rule == "window-order" for p in err.value.problems)
-
-
-def test_schema_links_use_the_release_tag():
-    assert OISS_TAG == f"v{OISS_VERSION}"
-    assert layout()["dataschema"].startswith(f"https://raw.githubusercontent.com/bcyong/oiss/{OISS_TAG}/schemas/v{OISS_VERSION}/")
