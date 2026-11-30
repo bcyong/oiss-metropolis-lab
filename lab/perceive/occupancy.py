@@ -6,6 +6,13 @@ at torso height (0.9 m) rather than the bottom edge on the floor, which a steep 
 near the person's head. Cameras overlap, so points from different cameras that land
 within a person's width of each other are merged into one person before counting.
 
+A box cut off by the frame edge holds only part of a person, so its center isn't theirs,
+and the edge is also where a lens calibration is least sure. On the Perceive site03 clip
+one camera saw a shopper half out of frame every frame and placed them 0.9 m from where
+the other cameras did, which counted them twice. So a cut-off box goes last: it joins the
+nearest person within 1.5 m, without moving them, and counts as a person of its own only
+when no other camera has anyone near.
+
 ZoneMetric then carries, per zone and 1-minute window, the mean and peak number of
 people in the zone over the window's frames, and the mean detection score of the people
 counted as its confidence. Only those aggregates leave: no box, point or crop.
@@ -47,51 +54,86 @@ class Placement:
         return d.center
 
 
+EDGE_PX = 4.0  # a box this close to the frame edge is cut off
+CUT_RADIUS = 1.5  # meters a cut-off box may sit from the person it joins
+
+
+def cut_off(d: Detection, size: tuple[int, int], edge: float = EDGE_PX) -> bool:
+    """Whether box d touches the edge of an image of size (width, height)."""
+    w, h = size
+    return d.x1 <= edge or d.y1 <= edge or d.x2 >= w - edge or d.y2 >= h - edge
+
+
 def floor_points(
     detections: dict[str, list[Detection]],
     cameras: dict[str, Camera],
     frame: FloorFrame,
     placement: Placement = Placement(),
     label: str = "person",
-) -> list[tuple[str, float, float, float]]:
-    """(camera, x, y, score) in plan meters for every box of label that lands on the floor area."""
+    edge: float = EDGE_PX,
+) -> list[tuple[str, float, float, float, bool]]:
+    """(camera, x, y, score, cut off) in plan meters for every box of label that lands on the
+    floor area. Cut off means the box touches the frame edge (within edge pixels)."""
     out = []
     for cam_name, dets in detections.items():
         people = [d for d in dets if d.label == label]
         if not people:
             continue
+        cam = cameras[cam_name]
         pix = np.array([placement.pixel(d) for d in people])
-        plan = frame.to_plan(cameras[cam_name].to_floor(pix, placement.height))
+        plan = frame.to_plan(cam.to_floor(pix, placement.height))
         inside = frame.contains(plan)
-        out.extend((cam_name, float(p[0]), float(p[1]), d.score) for p, d, ok in zip(plan, people, inside) if ok)
+        out.extend(
+            (cam_name, float(p[0]), float(p[1]), d.score, cut_off(d, cam.size, edge))
+            for p, d, ok in zip(plan, people, inside)
+            if ok
+        )
     return out
 
 
-def merge_views(points: Sequence[tuple[str, float, float, float]], radius: float = 0.6) -> list[FloorPoint]:
+def merge_views(
+    points: Sequence[tuple], radius: float = 0.6, cut_radius: float = CUT_RADIUS
+) -> list[FloorPoint]:
     """Greedy cross-camera merge: strongest point first; a point joins the nearest group
     within radius that has no point from its camera yet. A group's position is the
-    score-weighted mean, and its score the best of its points."""
+    score-weighted mean of its whole boxes' points, and its score the best of its points.
+
+    Points are (camera, x, y, score) or (camera, x, y, score, cut off). Cut-off points go
+    after every whole one: each joins the nearest group within cut_radius without moving
+    it, or becomes a group of its own when none is near."""
     groups: list[dict] = []
-    for cam, x, y, s in sorted(points, key=lambda p: -p[3]):
-        best, best_d = None, radius
-        for g in groups:
-            if cam in g["cams"]:
+    whole = [p[:4] for p in points if not (len(p) > 4 and p[4])]
+    cut = [p[:4] for p in points if len(p) > 4 and p[4]]
+    for batch, reach in ((whole, radius), (cut, cut_radius)):
+        for cam, x, y, s in sorted(batch, key=lambda p: -p[3]):
+            best, best_d = None, reach
+            for g in groups:
+                if cam in g["cams"]:
+                    continue
+                d = float(np.hypot(g["x"] - x, g["y"] - y))
+                if d <= best_d:
+                    best, best_d = g, d
+            if best is None:
+                groups.append(
+                    {"cams": [cam], "pts": [(x, y, s)], "scores": [s], "x": x, "y": y}
+                )
                 continue
-            d = float(np.hypot(g["x"] - x, g["y"] - y))
-            if d <= best_d:
-                best, best_d = g, d
-        if best is None:
-            groups.append({"cams": [cam], "pts": [(x, y, s)], "x": x, "y": y})
-        else:
             best["cams"].append(cam)
-            best["pts"].append((x, y, s))
-            w = np.array([p[2] for p in best["pts"]])
-            best["x"] = float(np.average([p[0] for p in best["pts"]], weights=w))
-            best["y"] = float(np.average([p[1] for p in best["pts"]], weights=w))
-    return [FloorPoint(g["x"], g["y"], max(p[2] for p in g["pts"]), tuple(sorted(g["cams"]))) for g in groups]
+            best["scores"].append(s)
+            if batch is whole:
+                best["pts"].append((x, y, s))
+                w = np.array([p[2] for p in best["pts"]])
+                best["x"] = float(np.average([p[0] for p in best["pts"]], weights=w))
+                best["y"] = float(np.average([p[1] for p in best["pts"]], weights=w))
+    return [
+        FloorPoint(g["x"], g["y"], max(g["scores"]), tuple(sorted(g["cams"])))
+        for g in groups
+    ]
 
 
-def zone_counts(people: Iterable[FloorPoint], zones: list[dict]) -> dict[str, list[FloorPoint]]:
+def zone_counts(
+    people: Iterable[FloorPoint], zones: list[dict]
+) -> dict[str, list[FloorPoint]]:
     polys = {z["id"]: [(p["x"], p["y"]) for p in z["polygon"]] for z in zones}
     found: dict[str, list[FloorPoint]] = {zid: [] for zid in polys}
     for person in people:
@@ -143,7 +185,9 @@ class OccupancySeries:
             result.append((start, end, idx))
         return result
 
-    def records(self, *, model: dict[str, str], scenario: str, minutes: int = 1) -> list[dict]:
+    def records(
+        self, *, model: dict[str, str], scenario: str, minutes: int = 1
+    ) -> list[dict]:
         recs = []
         for start, end, idx in self.windows(minutes):
             for zone in self.zones:
