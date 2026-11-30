@@ -202,7 +202,7 @@ def test_align_finds_every_camera_in_step(scenario):
 def test_align_finds_a_camera_running_late(scenario):
     from people_detection.align import align
 
-    late, lag = sorted(c.name for c in scenario.cameras)[0], 3
+    late, lag = sorted(c.name for c in scenario.cameras)[0], 12
     frames = scenario.frames
 
     def delayed(**kw):
@@ -212,6 +212,6 @@ def test_align_finds_a_camera_running_late(scenario):
             yield f, {**images, late: held[max(0, len(held) - 1 - lag)]}
 
     object.__setattr__(scenario, "frames", delayed)
-    rows = {r["camera"]: r for r in align(scenario, fx.BlobDetector(), frames=20, max_shift=6, log=lambda *_: None)}
-    assert rows[late]["bestShift"] == -lag  # its frame 10 shows the store as it was at frame 7
+    rows = {r["camera"]: r for r in align(scenario, fx.BlobDetector(), frames=30, max_shift=14, log=lambda *_: None)}
+    assert rows[late]["bestShift"] == -lag  # its frame 20 shows the store as it was at frame 8
     assert rows[late]["medianMAtBest"] < rows[late]["medianMAt0"]

@@ -16,6 +16,8 @@ from lab.perceive.occupancy import Placement, floor_points
 from lab.perceive.store import FloorFrame
 
 RADIUS = 0.75  # meters, as in the score
+MIN_GAIN = 0.2  # share of points newly within RADIUS for a shift to count
+MIN_GAIN_M = 0.3  # or meters off the median distance
 
 
 def align(
@@ -73,7 +75,13 @@ def align(
             if len(d):
                 dist = np.hypot(d[:, 0], d[:, 1])
                 by_shift[s] = (float((dist <= RADIUS).mean()), float(np.median(dist)))
+        # A shift only counts when it clearly helps: shoppers who stand still match at any shift,
+        # so small gains are noise.
         best = max(by_shift, key=lambda s: (by_shift[s][0], -by_shift[s][1], -abs(s)))
+        w0, m0 = by_shift[0]
+        wb, mb = by_shift[best]
+        if wb - w0 < MIN_GAIN and m0 - mb < MIN_GAIN_M:
+            best = 0
         off = nearest(pts, 0)
         rows.append(
             {
