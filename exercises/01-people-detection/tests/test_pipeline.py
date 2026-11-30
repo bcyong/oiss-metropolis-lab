@@ -10,7 +10,9 @@ import pytest
 import lab.perceive.synthetic as fx
 from lab.oiss import check
 from lab.perceive.dataset import Scenario
-from people_detection.pipeline import run
+from lab.detectors import Detection
+from lab.detectors.ignore import learn_from_frames
+from people_detection.pipeline import floor_message, run
 
 START = datetime.fromisoformat("2026-11-17T09:00:00-08:00")
 
@@ -81,7 +83,7 @@ def test_floor_message_lists_counts_cameras_and_truth():
     msg = floor_message(zones, people, points, dets, np.array([[1.1, 1.0], [5.0, 5.0]]))
     assert msg["counts"] == [{"zone": "front", "people": 1, "truth": 1}]
     assert msg["zones"] == {"front": 1}
-    assert msg["cameras"] == [{"camera": "c1", "boxes": 1, "onFloor": 1}, {"camera": "c2", "boxes": 0, "onFloor": 0}]
+    assert msg["cameras"] == [{"camera": "c1", "boxes": 1, "ignored": 0, "onFloor": 1}, {"camera": "c2", "boxes": 0, "ignored": 0, "onFloor": 0}]
     assert len(msg["truth"]) == 2
 
 
@@ -111,3 +113,51 @@ def test_score_says_which_cameras_miss_and_how_far_off_they_are():
     assert out["byCamera"] == {"a": {"matched": 1, "unmatched": 0}, "b": {"matched": 1, "unmatched": 0}, "c": {"matched": 0, "unmatched": 1}}
     assert out["unmatchedNearestTruthM"] == 1.5 and out["precision"] == 0.5 and out["recall"] == 0.5
     assert "| c | 0 | 1 |" in markdown("x", "m", out)
+
+
+class WithLamp:
+    """The blob finder, plus a person box on a lamp in one camera that never moves."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.spec = inner.spec
+        self.providers = inner.providers
+
+    def infer(self, image):
+        dets, ms = self.inner.infer(image)
+        if image[0, 0, 0] == LAMP_MARK:
+            dets = dets + [Detection("person", 0.45, 5, 5, 40, 60)]
+        return dets, ms
+
+
+LAMP_MARK = 7
+
+
+def test_ignore_zones_drop_a_lamp_the_detector_calls_a_person(scenario, tmp_path):
+    lamp_cam = sorted(fx.CAMS)[0]
+
+    def marked(images):
+        out = {}
+        for cam, img in images.items():
+            img = img.copy()
+            img[0, 0, 0] = LAMP_MARK if cam == lamp_cam else 0
+            out[cam] = img
+        return out
+
+    real = scenario.frames
+    scenario.__dict__["frames"] = lambda stride=1, limit=None: ((n, marked(i)) for n, i in real(stride=stride, limit=limit))
+    det = WithLamp(fx.BlobDetector())
+
+    (before,) = run([scenario], det, tmp_path / "a", START, zones_dir=tmp_path / "no-zones", log=lambda *_: None)
+    assert before.score["precision"] < 1.0
+
+    zones = learn_from_frames(det, (images for _, images in scenario.frames()))
+    assert list(zones.cameras) == [lamp_cam]
+
+    mcap = tmp_path / "ignore.mcap"
+    (after,) = run([scenario], det, tmp_path / "b", START, mcap=mcap, zones_dir=tmp_path / "no-zones", ignore=zones, log=lambda *_: None)
+    assert after.score["precision"] == pytest.approx(1.0) and after.score["recall"] == pytest.approx(1.0)
+    assert f'"/{lamp_cam.lower().replace("_", "-")}/ignore"' in (tmp_path / "ignore.layout.json").read_text()
+
+    msg = floor_message([], [], [], {lamp_cam: []}, None, {lamp_cam: [Detection("person", 0.45, 5, 5, 40, 60)]})
+    assert msg["cameras"][0]["ignored"] == 1

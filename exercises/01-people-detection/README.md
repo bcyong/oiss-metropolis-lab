@@ -28,7 +28,7 @@ points go only to an optional MCAP recording on your own disk.
 It builds on code the exercises share, under the repo's `lab/`:
 
 - **`lab/detectors`:** PeopleNet and PeopleNet Transformer v2 on ONNX Runtime, their decoders and
-  their download, and the threshold, letterbox and rotation options.
+  their download, the threshold, letterbox and rotation options, and ignore zones.
 - **`lab/perceive`:** the Perceive dataset reader and camera model, the lab-tracking store, zone
   counting into ZoneMetric records, and the dataset download.
 - **`lab/recording.py`:** the MCAP recording for Foxglove.
@@ -108,8 +108,8 @@ Open `out/peoplenet.mcap` in Foxglove, then load the layout the run wrote beside
 `out/peoplenet.layout.json` (Layouts menu, import from file). The run builds it from the cameras in
 the recording, so it fits whichever testcase you ran:
 
-- **Cameras:** one Image panel per camera, with PeopleNet's person boxes in green and the ground
-  truth's people as amber circles.
+- **Cameras:** one Image panel per camera, with PeopleNet's person boxes in green, the ground
+  truth's people as amber circles and, with `--ignore`, each ignore zone outlined in gray.
 - **People in each zone:** the lab's count against the ground truth's, frame by frame.
 - **Person boxes per camera:** which cameras see people and which miss them.
 - **Floor:** the current `/floor/people` message, with the merged people and the ground truth's.
@@ -120,8 +120,9 @@ The topics behind it:
 - `/<camera>/image`: the left sensor frame.
 - `/<camera>/people`: PeopleNet's person boxes, labeled Human with the score.
 - `/<camera>/ground_truth`: where the dataset's tracks put each shopper, projected into the image.
+- `/<camera>/ignore`: with `--ignore`, the camera's ignore zones and how many boxes each frame they dropped.
 - `/floor/people`: per frame, the merged people, per-zone counts (`counts`, with `truth` beside
-  them), per-camera boxes and boxes that reached the floor (`cameras`), and the ground truth's floor
+  them), per-camera boxes, boxes ignore zones dropped and boxes that reached the floor (`cameras`), and the ground truth's floor
   points (`truth`).
 - `/oiss/zone_metrics`: each ZoneMetric record.
 
@@ -157,13 +158,30 @@ The count numbers are the ones a store operator cares about: a staffing or queue
 
    It writes `out/peoplenet/reports/sweep-007_site03_sparse_tracks.md`. Each view setup runs the
    network once, and the other thresholds replay its boxes.
-3. **Move the anchor.** These cameras look nearly straight down, so the box center at torso height
+3. **Ignore what isn't a person.** In `007_site03_sparse_tracks`, PeopleNet calls part of a hanging
+   lamp a person in `C0001025_v1`, and a privacy blur in `C0001053_v5`. Installers mask spots like
+   these per camera (DeepStream's analytics plugin calls them ROI filters). The `ignore` command
+   learns them: it runs the detector over the whole clip, every 5th frame, and keeps each spot where a
+   box turns up in at least a quarter of the frames and in every quarter of the clip. A shopper
+   browsing a shelf stands still for seconds, not from the first minute to the last, so they stay in.
+   Use the same detection flags as the run:
+
+   ```sh
+   uv run python -m people_detection ignore 007_site03_sparse_tracks --provider coreml --rotations 0,90,180,270
+   uv run python -m people_detection run 007_site03_sparse_tracks --provider coreml --rotations 0,90,180,270 --ignore out/peoplenet/ignore/007_site03_sparse_tracks.json --limit 60 --mcap out/peoplenet.mcap
+   ```
+
+   The zones are in `out/peoplenet/ignore/007_site03_sparse_tracks.json`, in image pixels, and the
+   recording outlines them in gray, so check in Foxglove that each one sits on a thing, not a shelf
+   where shoppers stop. A box that overlaps a zone by IoU 0.5 or more is dropped; someone walking past
+   overlaps it only partly. `sweep` takes `--ignore` too.
+4. **Move the anchor.** These cameras look nearly straight down, so the box center at torso height
    (`--anchor center --height 0.9`, the default) should place people better than the box bottom on the
    floor (`--anchor bottom --height 0`). Run both and compare the position error.
-4. **Draw zones.** The store has one zone, `sales-floor`, over the tracked area. Add
+5. **Draw zones.** The store has one zone, `sales-floor`, over the tracked area. Add
    `zones/site03_scene03.zones.json` in this folder to count by aisle or by the entrance instead;
    [zones/README.md](zones/README.md) has the format. Exercise 2 builds on this.
-5. **Try PeopleNet Transformer v2.** Fetch it with `uv run python -m lab.detectors.fetch peoplenet-transformer`
+6. **Try PeopleNet Transformer v2.** Fetch it with `uv run python -m lab.detectors.fetch peoplenet-transformer`
    (about 200 MB), check its labels with `inspect`, then run with `--model peoplenet-transformer` and bench
    both models. It's a DINO detector with a FAN-Small backbone: slower, and expected to do better on
    crowded and partly hidden shoppers.
@@ -176,7 +194,9 @@ The code was built and tested without the dataset or the model, on a made-up two
 - **Recall:** the first 60-frame run of `007_site03_sparse_tracks` on a Mac matched 86% of its points to
   a shopper, within 0.17 m on average, so the camera geometry, the ground-truth timing and the sensor
   half line up, and PeopleNet's tensors match its config. But it found only 1 shopper in 5 (recall 0.2).
-  The layout's per-camera plot and `--threshold` are where to look next.
+  The best detection settings, four turns at 0.4, brought F1 to 0.5. Four cameras then placed every
+  box on a shopper; the misses were a lamp and a privacy blur (ignore zones handle those), and
+  `C0001020_v1`, `C0001025_v1` and `C0001053_v5` not finding the shopper each has in view.
 - **The transformer's input:** ImageNet normalization is assumed, and its labels come from the file in its
   download. Its model card lists more output classes than labels, so check `inspect` before a run.
 - **Core ML:** whether Core ML takes every layer of the model, or hands some back to the CPU. The

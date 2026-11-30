@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .bench import bench, frames_for_bench, markdown as bench_markdown
+from lab.detectors.ignore import MIN_SHARE, IgnoreZones, learn_from_frames
 from lab.detectors.models import SPECS, Detector, describe
 from lab.detectors.views import parse_rotations, with_views
 from lab.perceive.occupancy import Placement
@@ -43,6 +44,20 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--limit", type=int, help="stop after this many frames per scenario")
     r.add_argument("--anchor", choices=["center", "bottom"], default="center")
     r.add_argument("--height", type=float, default=0.9, help="meters above the floor the anchor is taken to be")
+    r.add_argument("--ignore", type=Path, help="drop person boxes in this file's ignore zones (from the ignore command)")
+
+    g = sub.add_parser("ignore", help="learn each camera's ignore zones: spots where boxes stay put through the whole clip")
+    g.add_argument("scenario")
+    g.add_argument("--model", choices=sorted(SPECS), default="peoplenet")
+    g.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
+    g.add_argument("--threshold", type=float, help="use the same detection flags as the runs the zones are for")
+    g.add_argument("--letterbox", action="store_true")
+    g.add_argument("--rotations", type=parse_rotations, default=(0,))
+    g.add_argument("--data", type=Path, default=DATA)
+    g.add_argument("--stride", type=int, default=5, help="look at every Nth frame of the whole clip")
+    g.add_argument("--limit", type=int, help="stop after this many frames (the default reads the whole clip)")
+    g.add_argument("--min-share", type=float, default=MIN_SHARE, help="share of frames a spot needs a box in")
+    g.add_argument("--out", type=Path, help="default out/<model>/ignore/<scenario>.json")
 
     w = sub.add_parser("sweep", help="score thresholds, letterboxing and rotations against ground truth")
     w.add_argument("scenario")
@@ -53,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--thresholds", default="0.4,0.2,0.1")
     w.add_argument("--start", default=DEFAULT_START)
     w.add_argument("--out", type=Path, help="default out/<model>/reports/sweep-<scenario>.md")
+    w.add_argument("--ignore", type=Path, help="drop person boxes in this file's ignore zones")
 
     b = sub.add_parser("bench", help="time each model on each execution provider")
     b.add_argument("scenario")
@@ -93,6 +109,7 @@ def _run(args) -> int:
             stride=args.stride,
             limit=args.limit,
             placement=Placement(args.anchor, args.height),
+            ignore=IgnoreZones.load(args.ignore) if args.ignore else None,
         )
         for res in results:
             ms = sum(res.latency_ms) / max(len(res.latency_ms), 1)
@@ -116,6 +133,7 @@ def _run(args) -> int:
             datetime.fromisoformat(args.start),
             limit=args.limit,
             thresholds=tuple(float(t) for t in args.thresholds.split(",")),
+            ignore=IgnoreZones.load(args.ignore) if args.ignore else None,
         )
         out = args.out or ROOT / "out" / args.model / "reports" / f"sweep-{args.scenario}.md"
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -123,6 +141,28 @@ def _run(args) -> int:
         out.write_text(text)
         out.with_suffix(".json").write_text(json.dumps(rows, indent=2) + "\n")
         print(text)
+        print(f"wrote {out}")
+        return 0
+
+    if args.cmd == "ignore":
+        scenario = Scenario(args.data, args.scenario)
+        detector = with_views(
+            Detector(SPECS[args.model], args.provider, threshold=args.threshold),
+            letterbox=args.letterbox,
+            rotations=args.rotations,
+        )
+        print(f"learning ignore zones for {args.scenario}: {detector.spec.name} on {', '.join(detector.providers)}, every {args.stride} frames")
+        frames = (images for _, images in scenario.frames(stride=args.stride, limit=args.limit))
+        zones = learn_from_frames(detector, frames, log=print, min_share=args.min_share)
+        out = args.out or ROOT / "out" / args.model / "ignore" / f"{args.scenario}.json"
+        zones.save(out)
+        print(zones.note)
+        for cam in sorted(c.name for c in scenario.cameras):
+            found = zones.for_camera(cam)
+            if not found:
+                print(f"  {cam}: none")
+            for z in found:
+                print(f"  {cam}: ({z.x1:.0f}, {z.y1:.0f}) to ({z.x2:.0f}, {z.y2:.0f}), in {z.share:.0%} of frames, score {z.score}")
         print(f"wrote {out}")
         return 0
 

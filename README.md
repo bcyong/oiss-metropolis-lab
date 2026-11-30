@@ -22,7 +22,8 @@ This repo holds the framework the exercises share. The exercises are added one a
   and that the writer still produces it byte for byte.
 - **`lab/detectors`:** NVIDIA TAO detectors (PeopleNet, PeopleNet Transformer v2) on ONNX Runtime:
   loading, decoding, a person threshold, letterboxed and turned views for ceiling cameras
-  (`with_views`), `python -m lab.detectors inspect` and `python -m lab.detectors.fetch`.
+  (`with_views`), ignore zones for things the detector mistakes for people (`IgnoreZones`),
+  `python -m lab.detectors inspect` and `python -m lab.detectors.fetch`.
 - **`lab/perceive`:** the Perceive multiview retail tracking dataset: reader, camera model, the
   lab-tracking store, zone counting into ZoneMetric, a made-up testcase for tests, and
   `python -m lab.perceive.fetch`.

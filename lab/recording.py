@@ -3,7 +3,8 @@
 Per camera, /<camera>/image is the left sensor as JPEG and /<camera>/people its boxes
 as image annotations, labeled Human (the ONVIF class OISS uses) with the score. When the
 scenario has ground truth, /<camera>/ground_truth marks where the tracks put each person
-at torso height. /floor/people and /oiss/zone_metrics carry the floor points and each
+at torso height. With ignore zones, /<camera>/ignore outlines each zone in gray and labels
+how many boxes it dropped that frame. /floor/people and /oiss/zone_metrics carry the floor points and each
 ZoneMetric record as JSON, so a record can be read next to the frames it came from.
 
 write_layout() saves a Foxglove layout next to the recording, built from the cameras it
@@ -41,6 +42,7 @@ GREEN = Color(r=0.2, g=0.85, b=0.4, a=1.0)
 AMBER = Color(r=1.0, g=0.7, b=0.1, a=1.0)
 SHADE = Color(r=0.0, g=0.0, b=0.0, a=0.6)
 WHITE = Color(r=1.0, g=1.0, b=1.0, a=1.0)
+GRAY = Color(r=0.75, g=0.75, b=0.75, a=0.9)
 
 
 class Recorder:
@@ -65,7 +67,18 @@ class Recorder:
                 self._channels[topic] = channel_cls(topic, context=self.ctx)
         self._channels[topic].log(message, log_time=ns)
 
-    def frame(self, camera: str, when: datetime, image: np.ndarray, people: list[Detection], truth_px=None) -> None:
+    def frame(
+        self,
+        camera: str,
+        when: datetime,
+        image: np.ndarray,
+        people: list[Detection],
+        truth_px=None,
+        ignore_zones=None,
+        dropped: int = 0,
+    ) -> None:
+        """ignore_zones: boxes (x1, y1, x2, y2) for this camera's ignore zones, if any;
+        dropped: how many person boxes they took out of this frame."""
         if camera not in self.cameras:
             self.cameras.append(camera)
         ts = Timestamp.from_datetime(when)
@@ -95,6 +108,24 @@ class Recorder:
                 for x, y in truth_px
             ]
             self._log(f"/{camera}/ground_truth", ImageAnnotations(circles=circles), when)
+        if ignore_zones:
+            outlines, labels = [], []
+            for x1, y1, x2, y2 in ignore_zones:
+                corners = [Point2(x=x1, y=y1), Point2(x=x2, y=y1), Point2(x=x2, y=y2), Point2(x=x1, y=y2)]
+                outlines.append(
+                    PointsAnnotation(timestamp=ts, type=PointsAnnotationType.LineLoop, points=corners, outline_color=GRAY, thickness=2)
+                )
+                labels.append(
+                    TextAnnotation(
+                        timestamp=ts,
+                        position=Point2(x=x1, y=min(float(image.shape[0]) - 4, y2 + 14)),
+                        text=f"Ignored ({dropped} dropped)" if dropped else "Ignored",
+                        font_size=12,
+                        text_color=WHITE,
+                        background_color=SHADE,
+                    )
+                )
+            self._log(f"/{camera}/ignore", ImageAnnotations(points=outlines, texts=labels), when)
 
     def json(self, topic: str, when: datetime, message: dict) -> None:
         self._log(topic, message, when)
@@ -143,8 +174,8 @@ def _plot(title: str, paths: list[dict]) -> dict:
 def review_layout(cameras: list[str], zones: list[tuple[str, str]]) -> dict:
     """A Foxglove layout, in the file format the app's Layouts menu imports and exports.
 
-    Left: every camera, green boxes for what the model found and amber circles where the
-    ground truth puts each person. Right: people per zone, lab against truth, over time;
+    Left: every camera, green boxes for what the model found, amber circles where the
+    ground truth puts each person and gray outlines for ignore zones, if the run had any. Right: people per zone, lab against truth, over time;
     person boxes per camera; the current /floor/people message; and the ZoneMetric
     records. zones is (id, name) in the order /floor/people lists its counts.
     """
@@ -163,7 +194,11 @@ def review_layout(cameras: list[str], zones: list[tuple[str, str]]) -> dict:
                 "foxglovePanelTitle": c,
                 "imageMode": {
                     "imageTopic": f"/{c}/image",
-                    "annotations": {f"/{c}/people": {"visible": True}, f"/{c}/ground_truth": {"visible": True}},
+                    "annotations": {
+                        f"/{c}/people": {"visible": True},
+                        f"/{c}/ground_truth": {"visible": True},
+                        f"/{c}/ignore": {"visible": True},
+                    },
                 },
             },
         )

@@ -38,6 +38,7 @@ def sweep(
     setups=SETUPS,
     placement: Placement = Placement(),
     detector_factory=None,
+    ignore=None,
     log=print,
 ) -> list[dict]:
     thresholds = tuple(sorted(thresholds))
@@ -56,6 +57,7 @@ def sweep(
                     day_start,
                     limit=limit,
                     placement=placement,
+                    ignore=ignore,
                     log=lambda *_: None,
                 )
                 s = res.score or {}
