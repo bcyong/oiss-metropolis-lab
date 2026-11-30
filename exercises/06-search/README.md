@@ -172,6 +172,6 @@ The role is fixed when the server starts, as it would be by whoever runs the age
   embed, retrieve, and let an LLM answer with citations. Here each step is a page of Python.
 - The answer cites OISS Evidence ids, so the clip an agent shows is the same evidence record a
   retailer's other systems see, with the same retention and the same access roles.
-- OISS v0.1 has no record for a caption, so captions stay in the lab index. That is the spec gap
+- OISS v0.2 has no record for a caption, so captions stay in the lab index. That is the spec gap
   this exercise tests; a caption or summary record would let a VSS deployment publish them.
 - OISS's own MCP server is still deferred, so this is the first MCP server over OISS data.

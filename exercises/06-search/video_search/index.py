@@ -6,7 +6,7 @@ exact nearest-neighbour search, quick at lab scale (tens of thousands of chunks)
 index would move the vectors into an approximate index such as sqlite-vec or Milvus, which is
 what VSS uses.
 
-Captions stay in the lab: OISS v0.1 has no record type for them, so the index keys each caption
+Captions stay in the lab: OISS v0.2 has no record type for them, so the index keys each caption
 by its chunk's Evidence id, and the Evidence record is what leaves the lab.
 """
 
