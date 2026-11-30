@@ -59,6 +59,13 @@ def test_run_writes_a_valid_store_day_and_scores_against_ground_truth(scenario, 
         assert f'"/{cid}/image"' in text and f'"/{cid}/people"' in text and f'"/{cid}/ground_truth"' in text
     assert "/floor/people.counts[0].truth" in text and "/oiss/zone_metrics" in text
 
+    # The app's import format: every panel in the mosaic tree has a config, and none is spare.
+    def leaves(node):
+        return [node] if isinstance(node, str) else leaves(node["first"]) + leaves(node["second"])
+
+    assert sorted(leaves(layout["layout"])) == sorted(layout["configById"])
+    assert all("!" in pid for pid in layout["configById"])
+
 
 def test_floor_message_lists_counts_cameras_and_truth():
     from lab.detectors.boxes import Detection

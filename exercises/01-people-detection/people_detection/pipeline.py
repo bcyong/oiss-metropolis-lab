@@ -117,7 +117,7 @@ def run(
     finally:
         if recorder:
             recorder.close()
-            layout = recorder.write_layout([(z["id"], z.get("name", z["id"])) for z in zones], (frame.width, frame.depth))
+            layout = recorder.write_layout([(z["id"], z.get("name", z["id"])) for z in zones])
             log(f"Foxglove layout: {layout}")
     folder = day.write(out)
     log(f"wrote {folder}")

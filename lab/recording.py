@@ -8,7 +8,9 @@ ZoneMetric record as JSON, so a record can be read next to the frames it came fr
 
 write_layout() saves a Foxglove layout next to the recording, built from the cameras it
 saw: every camera with its boxes and ground truth, people per zone against the truth,
-the floor plan, and the ZoneMetric records. Import it in Foxglove from the Layouts menu.
+boxes per camera, and the floor and ZoneMetric messages. It's in the app's own layout
+file format (the SDK's foxglove.layouts is for its embedded viewer), so import it from
+the Layouts menu.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from pathlib import Path
 
 import cv2
 import foxglove
-import foxglove.layouts as fl
+import json
 import numpy as np
 from foxglove.messages import (
     CircleAnnotation,
@@ -100,10 +102,10 @@ class Recorder:
     def close(self) -> None:
         self.writer.close()
 
-    def write_layout(self, zones: list[tuple[str, str]], floor: tuple[float, float], path: Path | None = None) -> Path:
+    def write_layout(self, zones: list[tuple[str, str]], path: Path | None = None) -> Path:
         """Save review_layout() for this recording's cameras as <recording>.layout.json."""
         path = path or self.path.with_suffix(".layout.json")
-        path.write_text(review_layout(self.cameras, zones, floor).to_json() + "\n")
+        path.write_text(json.dumps(review_layout(self.cameras, zones), indent=2) + "\n")
         return path
 
 
@@ -112,89 +114,94 @@ ZONE_METRICS = "/oiss/zone_metrics"
 LAB_COLOR, TRUTH_COLOR = "#33d966", "#ffb31a"  # GREEN and AMBER above
 
 
-def camera_panel(camera: str) -> fl.ImagePanel:
-    return fl.ImagePanel(
-        title=camera,
-        config=fl.ImageConfig(
-            image_mode=fl.ImageModeConfig(
-                image_topic=f"/{camera}/image",
-                annotations={
-                    f"/{camera}/people": fl.ImageAnnotationSettings(visible=True),
-                    f"/{camera}/ground_truth": fl.ImageAnnotationSettings(visible=True),
-                },
-            )
-        ),
-    )
+def _split(direction: str, nodes: list, first_share: float | None = None):
+    """A react-mosaic tree, the app's layout format: nested pairs split evenly."""
+    if len(nodes) == 1:
+        return nodes[0]
+    half = len(nodes) // 2
+    share = first_share if first_share is not None else 100 * half / len(nodes)
+    return {
+        "direction": direction,
+        "first": _split(direction, nodes[:half]),
+        "second": _split(direction, nodes[half:]),
+        "splitPercentage": round(share, 2),
+    }
 
 
-def review_layout(cameras: list[str], zones: list[tuple[str, str]], floor: tuple[float, float]) -> fl.Layout:
-    """A Foxglove layout for checking a run against ground truth.
+def _plot(title: str, paths: list[dict]) -> dict:
+    return {
+        "foxglovePanelTitle": title,
+        "paths": [{"enabled": True, "timestampMethod": "receiveTime", **p} for p in paths],
+        "minYValue": 0,
+        "showLegend": True,
+        "legendDisplay": "floating",
+        "xAxisVal": "timestamp",
+        "isSynced": True,
+    }
+
+
+def review_layout(cameras: list[str], zones: list[tuple[str, str]]) -> dict:
+    """A Foxglove layout, in the file format the app's Layouts menu imports and exports.
 
     Left: every camera, green boxes for what the model found and amber circles where the
     ground truth puts each person. Right: people per zone, lab against truth, over time;
-    boxes per camera; the current frame on the floor plan; and the ZoneMetric records.
-    zones is (id, name) in the order the /floor/people counts list them; floor is the
-    floor plan's (width, depth) in meters.
+    person boxes per camera; the current /floor/people message; and the ZoneMetric
+    records. zones is (id, name) in the order /floor/people lists its counts.
     """
-    cols = 3 if len(cameras) > 4 else 2
-    rows = [cameras[i : i + cols] for i in range(0, len(cameras), cols)] or [[]]
-    grid = fl.SplitContainer(
-        direction="column",
-        items=[
-            fl.SplitItem(
-                content=fl.SplitContainer(direction="row", items=[fl.SplitItem(content=camera_panel(c)) for c in row])
-            )
-            for row in rows
-            if row
-        ],
-    )
+    config: dict[str, dict] = {}
 
-    counts = fl.PlotPanel(
-        title="People in each zone: lab and ground truth",
-        config=fl.PlotConfig(
-            paths=[
+    def panel(kind: str, key: str, cfg: dict) -> str:
+        pid = f"{kind}!{key}"
+        config[pid] = cfg
+        return pid
+
+    images = [
+        panel(
+            "Image",
+            f"cam{i}",
+            {
+                "foxglovePanelTitle": c,
+                "imageMode": {
+                    "imageTopic": f"/{c}/image",
+                    "annotations": {f"/{c}/people": {"visible": True}, f"/{c}/ground_truth": {"visible": True}},
+                },
+            },
+        )
+        for i, c in enumerate(cameras)
+    ]
+    cols = 3 if len(cameras) > 4 else 2
+    rows = [_split("row", images[i : i + cols]) for i in range(0, len(images), cols)]
+
+    counts = panel(
+        "Plot",
+        "zones",
+        _plot(
+            "People in each zone: lab and ground truth",
+            [
                 series
                 for i, (_, name) in enumerate(zones)
                 for series in (
-                    fl.PlotSeries(value=f"{FLOOR}.counts[{i}].people", label=f"{name}, lab", color=LAB_COLOR),
-                    fl.PlotSeries(value=f"{FLOOR}.counts[{i}].truth", label=f"{name}, truth", color=TRUTH_COLOR),
+                    {"value": f"{FLOOR}.counts[{i}].people", "label": f"{name}, lab", "color": LAB_COLOR},
+                    {"value": f"{FLOOR}.counts[{i}].truth", "label": f"{name}, truth", "color": TRUTH_COLOR},
                 )
             ],
-            min_y_value=0,
-            show_legend=True,
         ),
     )
-    per_camera = fl.PlotPanel(
-        title="Person boxes per camera",
-        config=fl.PlotConfig(
-            paths=[fl.PlotSeries(value=f"{FLOOR}.cameras[{i}].boxes", label=c) for i, c in enumerate(cameras)],
-            min_y_value=0,
-            show_legend=True,
-        ),
+    per_camera = panel(
+        "Plot",
+        "cameras",
+        _plot("Person boxes per camera", [{"value": f"{FLOOR}.cameras[{i}].boxes", "label": c} for i, c in enumerate(cameras)]),
     )
-    width, depth = floor
-    plan = fl.PlotPanel(
-        title="Floor plan now: lab and ground truth (m)",
-        config=fl.PlotConfig(
-            x_axis_val="currentCustom",
-            x_axis_path=fl.PlotXAxisPath(value=f"{FLOOR}.people[:].x", enabled=True),
-            paths=[
-                fl.PlotSeries(value=f"{FLOOR}.people[:].y", x_value_path=f"{FLOOR}.people[:].x", label="lab", color=LAB_COLOR),
-                fl.PlotSeries(value=f"{FLOOR}.truth[:].y", x_value_path=f"{FLOOR}.truth[:].x", label="truth", color=TRUTH_COLOR),
-            ],
-            min_x_value=0,
-            max_x_value=round(width, 2),
-            min_y_value=0,
-            max_y_value=round(depth, 2),
-            show_legend=True,
-        ),
-    )
-    records = fl.RawMessagesPanel(title="ZoneMetric records", config=fl.RawMessagesConfig(topic_path=ZONE_METRICS, expansion="all"))
+    raw = {"diffEnabled": False, "diffMethod": "custom", "diffTopicPath": "", "showFullMessageForDiff": False, "expansion": "all"}
+    floor = panel("RawMessages", "floor", {**raw, "topicPath": FLOOR, "foxglovePanelTitle": "Floor: people, counts, truth"})
+    records = panel("RawMessages", "zonemetrics", {**raw, "topicPath": ZONE_METRICS, "foxglovePanelTitle": "ZoneMetric records"})
 
-    side = fl.SplitContainer(
-        direction="column",
-        items=[fl.SplitItem(content=counts), fl.SplitItem(content=per_camera), fl.SplitItem(content=plan), fl.SplitItem(content=records)],
-    )
-    return fl.Layout(
-        content=fl.SplitContainer(direction="row", items=[fl.SplitItem(proportion=3, content=grid), fl.SplitItem(proportion=1, content=side)])
-    )
+    side = _split("column", [counts, per_camera, floor, records])
+    grid = _split("column", rows) if rows else images
+    return {
+        "configById": config,
+        "globalVariables": {},
+        "userNodes": {},
+        "playbackConfig": {"speed": 1},
+        "layout": {"direction": "row", "first": grid, "second": side, "splitPercentage": 72},
+    }

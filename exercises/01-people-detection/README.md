@@ -105,14 +105,14 @@ uv run oiss-validate out/peoplenet/lab-tracking/2026-11-17/store-layout.json out
 ## See it
 
 Open `out/peoplenet.mcap` in Foxglove, then load the layout the run wrote beside it,
-`out/peoplenet.layout.json` (Layouts menu, import from file). It's built with the Foxglove SDK's
-`foxglove.layouts` module from the cameras in the recording:
+`out/peoplenet.layout.json` (Layouts menu, import from file). The run builds it from the cameras in
+the recording, so it fits whichever testcase you ran:
 
 - **Cameras:** one Image panel per camera, with PeopleNet's person boxes in green and the ground
   truth's people as amber circles.
 - **People in each zone:** the lab's count against the ground truth's, frame by frame.
 - **Person boxes per camera:** which cameras see people and which miss them.
-- **Floor plan now:** the current frame's merged people and ground-truth people, in floor-plan meters.
+- **Floor:** the current `/floor/people` message, with the merged people and the ground truth's.
 - **ZoneMetric records:** each record at its window's time.
 
 The topics behind it:
