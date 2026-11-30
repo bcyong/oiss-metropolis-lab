@@ -231,9 +231,15 @@ def parse_zone(text: str) -> tuple[str, IgnoreZone]:
 
 
 def with_drawn(zones: IgnoreZones, drawn: list[tuple[str, IgnoreZone]]) -> IgnoreZones:
-    """zones plus the ones drawn by hand."""
+    """zones plus the ones drawn by hand. A near miss a drawn zone covers is no longer one."""
     for cam, z in drawn:
         zones.cameras.setdefault(cam, []).append(z)
+        if cam in zones.near_misses:
+            zones.near_misses[cam] = [
+                g
+                for g in zones.near_misses[cam]
+                if float(iou(z.box, np.array([g["box"]], float))[0]) < zones.drop_iou
+            ]
     if drawn:
         zones.note += (
             f" {len(drawn)} zone{'s' if len(drawn) > 1 else ''} drawn by hand."

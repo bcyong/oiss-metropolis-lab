@@ -113,6 +113,16 @@ def test_zones_drawn_by_hand_join_the_learned_ones(tmp_path):
     )
     kept, dropped = back.split(cam, [Detection("person", 0.48, 720, 70, 890, 350)])
     assert kept == [] and len(dropped) == 1
+    flicker = learn(
+        [
+            {cam: [Detection("person", 0.48, 714, 63, 894, 356)] if t % 5 == 0 else []}
+            for t in range(100)
+        ]
+    )
+    assert (
+        flicker.near_misses[cam]
+        and not with_drawn(flicker, [(cam, z)]).near_misses[cam]
+    )
     for bad in ("C0001053_v5", "C0001053_v5:1,2,3", "C0001053_v5:10,10,5,20"):
         try:
             parse_zone(bad)
