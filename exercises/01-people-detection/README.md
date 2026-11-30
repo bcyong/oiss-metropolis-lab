@@ -207,7 +207,8 @@ The count numbers are the ones a store operator cares about: a staffing or queue
    uv run --with onnx python -m lab.detectors portable peoplenet-transformer
    ```
 
-   That saves `<name>.portable.onnx` beside the original, which the lab then loads. Check its labels
+   That saves `<name>.portable.onnx` beside the original, which the lab then loads (add `--force` to
+   redo it after the rewrite changes). Check its labels
    with `inspect`, then run with `--model peoplenet-transformer` and bench both models. It's a DINO
    detector with a FAN-Small backbone: much slower without TensorRT, and expected to do better on
    crowded and partly hidden shoppers.
@@ -228,9 +229,11 @@ The code was built and tested without the dataset or the model, on a made-up two
 - **The transformer's input:** ImageNet normalization is assumed. Its download has no labels file, and
   it returns four classes: TAO numbers classes from 1, so class 0 is taken as unused and the rest as
   PeopleNet's person, bag and face. The portable rewrite of its attention layers matches a
-  step-by-step reference on small made-up inputs and runs on a Mac; whether its boxes match
-  TensorRT's on the real model is for the first run to show. Core ML takes only part of the
-  rewritten graph, in hundreds of pieces, so the CPU provider may well be faster.
+  step-by-step reference on small made-up inputs. On 30 frames of `007_site03_sparse_tracks` on a
+  Mac's CPU it scored F1 0.783 (PeopleNet's best was 0.5), at 1.65 s per image with the first
+  rewrite. The rewrite now uses one GridSample per level, which ran the attention layers about 4
+  times faster on made-up inputs, and fixes the batch size at 1 so Core ML sees fixed shapes. How
+  much of it Core ML then takes is for the next run to show.
 - **Core ML:** whether Core ML takes every layer of the model, or hands some back to the CPU. The
   bench shows which provider actually ran.
 - **The OISS demo:** the store day uses the demo's day-folder layout, but the demo only opens its own

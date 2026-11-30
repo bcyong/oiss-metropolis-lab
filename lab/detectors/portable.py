@@ -21,10 +21,13 @@ align_corners=False and zero padding, as Deformable DETR's reference code does: 
 x maps to pixel x * W - 0.5, and points off the map read as zero. Inputs are cast to 32-bit
 floats first, since TAO's exports can pass some of them as 64-bit.
 
-The rewrite gathers the four neighbouring pixels of every sampling point from the flattened
-value map, so it needs only Gather, arithmetic, MatMul and reshapes (opset 11 or later), not
-GridSample. The levels' heights and widths are read from the model by running the part of
-the graph that computes them on a blank 960x544 frame.
+From opset 16 the rewrite samples each level with one GridSample, as the PyTorch original
+does, which is several times faster on a CPU and a single op Core ML can take. Before 16 it
+gathers the four neighbouring pixels of every point from the flattened value map instead,
+with only Gather, arithmetic, MatMul and reshapes (opset 11 or later). The levels' heights
+and widths are read from the model by running the part of the graph that computes them on
+a blank 960x544 frame. The saved model takes one frame at a time (batch size 1), so every
+shape is known when a session starts.
 
   uv run --with onnx python -m lab.detectors portable peoplenet-transformer
 """
@@ -146,8 +149,13 @@ def _attention(
     zero, one = b.const([0], i64), b.const([1], i64)
 
     # Batch-and-head offsets into the flattened value map: (n * M + m) * HW, as N x M x 1 x 1 x 1.
-    nm = b.op("Reshape", [b.op("Mul", [n_, m_]), b.const([], i64)])
-    heads = b.op("Range", [b.const(0, i64), nm, b.const(1, i64)])
+    # 0 .. N*M-1 as a running count of ones: Core ML rejects the empty shape a Range would need.
+    ones = b.op(
+        "ConstantOfShape",
+        [b.op("Mul", [n_, m_])],
+        value=helper.make_tensor("one", TensorProto.INT64, [1], [1]),
+    )
+    heads = b.op("CumSum", [ones, b.const(0, i64)], exclusive=1)
     head_grid = b.op("Concat", [n_, m_, one, one, one], axis=0)
 
     total, start = None, 0
@@ -275,6 +283,80 @@ def _attention(
     )
 
 
+def _attention_grid(
+    b: _Builder,
+    value,
+    locations,
+    weights,
+    levels: list[tuple[int, int]],
+    out,
+    out_rank: int,
+    mode: str,
+):
+    """The same output with ONNX's GridSample, as the plugin's PyTorch original computes it.
+
+    One GridSample per level replaces the four gathers and the arithmetic around them, so
+    ONNX Runtime runs it as a single kernel and Core ML can take it whole.
+    """
+    from onnx import TensorProto, helper
+
+    f32, i64 = np.float32, np.int64
+    value, locations, weights = (
+        b.op("Cast", [t], "f32", to=TensorProto.FLOAT)
+        for t in (value, locations, weights)
+    )
+    vshape, lshape = b.op("Shape", [value]), b.op("Shape", [locations])
+    n_, m_, d_ = b.dim(vshape, 0), b.dim(vshape, 2), b.dim(vshape, 3)
+    lq_, p_ = b.dim(lshape, 1), b.dim(lshape, 4)
+    rest, one = b.const([-1], i64), b.const([1], i64)
+
+    total, start = None, 0
+    for lvl, (h, w) in enumerate(levels):
+        hw = h * w
+        # value for this level, N x HW x M x D -> (N * M) x D x H x W, an image per head.
+        v = b.op(
+            "Slice", [value, b.const([start], i64), b.const([start + hw], i64), one]
+        )
+        start += hw
+        v = b.op("Transpose", [v], perm=[0, 2, 3, 1])
+        v = b.op(
+            "Reshape", [v, b.op("Concat", [rest, d_, b.const([h, w], i64)], axis=0)]
+        )
+
+        # Sampling points, N x Lq x M x 1 x P x 2 -> (N * M) x Lq x P x 2, from 0..1 to -1..1.
+        lvl_at = [b.const([lvl], i64), b.const([lvl + 1], i64), b.const([3], i64)]
+        loc = b.op("Slice", [locations, *lvl_at])
+        loc = b.op("Transpose", [loc], perm=[0, 2, 1, 3, 4, 5])
+        loc = b.op(
+            "Reshape", [loc, b.op("Concat", [rest, lq_, p_, b.const([2], i64)], axis=0)]
+        )
+        grid = b.op("Sub", [b.op("Mul", [loc, b.const(2.0, f32)]), b.const(1.0, f32)])
+        sampled = b.op(  # (N * M) x D x Lq x P
+            "GridSample",
+            [v, grid],
+            mode=mode,
+            padding_mode="zeros",
+            align_corners=0,
+        )
+
+        att = b.op("Slice", [weights, *lvl_at])  # N x Lq x M x 1 x P
+        att = b.op("Transpose", [att], perm=[0, 2, 3, 1, 4])
+        att = b.op("Reshape", [att, b.op("Concat", [rest, one, lq_, p_], axis=0)])
+        part = b.op(  # (N * M) x D x Lq
+            "ReduceSum", [b.op("Mul", [sampled, att]), b.const([3], i64)], keepdims=0
+        )
+        total = part if total is None else b.op("Add", [total, part])
+
+    total = b.op("Reshape", [total, b.op("Concat", [n_, m_, d_, lq_], axis=0)])
+    total = b.op("Transpose", [total], perm=[0, 3, 1, 2])  # N x Lq x M x D
+    target = [0, 0, 0, 0] if out_rank == 4 else [0, 0, -1]
+    b.nodes.append(
+        helper.make_node(
+            "Reshape", [total, b.const(target, i64)], [out], name=b.name("out")
+        )
+    )
+
+
 def _ancestors(graph, names: set[str]) -> list:
     """The nodes needed to compute tensors `names`, in graph order."""
     producer = {o: i for i, node in enumerate(graph.node) for o in node.output}
@@ -363,6 +445,7 @@ def _rewrite(model, plugins, shapes, rank: int | None):
     value_dims = {
         i.name: i.type.tensor_type.shape.dim for i in [*g.value_info, *g.input]
     }
+    opset = max(o.version for o in model.opset_import if o.domain in ("", "ai.onnx"))
     rebuilt, inits, used = [], [], set()
     for node in g.node:
         if node.op_type != PLUGIN:
@@ -381,9 +464,13 @@ def _rewrite(model, plugins, shapes, rank: int | None):
         r = rank or _out_rank(g, node.output[0], md)
         used.add(r)
         b = _Builder(node.name or node.output[0], rebuilt, inits)
-        _attention(
-            b, node.input[0], node.input[3], node.input[4], levels, node.output[0], r
-        )
+        args = (node.input[0], node.input[3], node.input[4], levels, node.output[0], r)
+        if (
+            opset >= 16
+        ):  # GridSample's first opset; its bilinear mode was renamed linear in 20
+            _attention_grid(b, *args, mode="linear" if opset >= 20 else "bilinear")
+        else:
+            _attention(b, *args)
     del g.node[:]
     g.node.extend(rebuilt)
     g.initializer.extend(inits)
@@ -439,6 +526,15 @@ def _runs(model, input_shape) -> str | None:
     return None
 
 
+def _fix_batch(model, batch: int) -> None:
+    """Give each graph input a fixed batch size. The lab sends one frame at a time, and Core ML
+    takes far more of a graph whose shapes are all known when the session starts."""
+    for i in model.graph.input:
+        dims = i.type.tensor_type.shape.dim
+        if dims and not dims[0].HasField("dim_value"):
+            dims[0].dim_value = batch
+
+
 def make_portable(
     src: Path, dest: Path | None = None, input_shape=(1, 3, 544, 960), log=print
 ) -> Path:
@@ -474,6 +570,11 @@ def make_portable(
     else:
         raise ValueError("the rewritten model doesn't run: " + " | ".join(errors))
 
+    _fix_batch(out, input_shape[0])
+    if (error := _runs(out, input_shape)) is not None:
+        raise ValueError(
+            "the rewritten model doesn't run with a fixed batch size: " + error
+        )
     dest = dest or portable_path(src)
     onnx.save(out, str(dest))
     shape = " and ".join(
@@ -482,6 +583,6 @@ def make_portable(
     log(
         f"Rewrote {len(plugins)} attention layers ({len(levels)} levels: "
         + ", ".join(f"{h}x{w}" for h, w in levels)
-        + f"; output {shape}) into {dest.name}. It loads and runs on a blank frame."
+        + f"; output {shape}) into {dest.name}. It takes one frame at a time and runs on a blank one."
     )
     return dest

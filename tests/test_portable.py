@@ -21,6 +21,7 @@ def plugin_model(
     matmul_after: bool,
     shapes_from_graph: bool,
     double_locations: bool = False,
+    opset: int = 17,
 ):
     """A tiny model with one plugin node, fed by inputs so the test can set every tensor."""
     image = helper.make_tensor_value_info("image", TensorProto.FLOAT, [1, 3, 8, 10])
@@ -78,7 +79,10 @@ def plugin_model(
     )
     model = helper.make_model(
         graph,
-        opset_imports=[helper.make_opsetid("", 17), helper.make_opsetid("nvidia", 1)],
+        opset_imports=[
+            helper.make_opsetid("", opset),
+            helper.make_opsetid("nvidia", 1),
+        ],
     )
     path = tmp_path / "dino.onnx"
     onnx.save(model, str(path))
@@ -100,9 +104,13 @@ def inputs(seed=0):
 
 @pytest.mark.parametrize("matmul_after", [False, True])
 @pytest.mark.parametrize("shapes_from_graph", [False, True])
-def test_rewrite_matches_the_plugin(tmp_path, matmul_after, shapes_from_graph):
+@pytest.mark.parametrize("opset", [11, 17, 20])  # gathers before 16, GridSample from 16
+def test_rewrite_matches_the_plugin(tmp_path, matmul_after, shapes_from_graph, opset):
     src = plugin_model(
-        tmp_path, matmul_after=matmul_after, shapes_from_graph=shapes_from_graph
+        tmp_path,
+        matmul_after=matmul_after,
+        shapes_from_graph=shapes_from_graph,
+        opset=opset,
     )
     dest = make_portable(src, input_shape=(1, 3, 8, 10), log=lambda *_: None)
     assert dest.name == "dino.portable.onnx"

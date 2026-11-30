@@ -33,6 +33,21 @@ PROVIDERS = {
     "coreml": ["CoreMLExecutionProvider", "CPUExecutionProvider"],
     "cuda": ["CUDAExecutionProvider", "CPUExecutionProvider"],
 }
+# Core ML's newer ML Program format covers more operations than the default NeuralNetwork one,
+# and ALL lets Core ML pick the Neural Engine, GPU or CPU for each part it takes.
+COREML_OPTIONS = {"ModelFormat": "MLProgram", "MLComputeUnits": "ALL"}
+
+
+def providers_for(provider: str) -> list:
+    """ONNX Runtime's providers for one of PROVIDERS' keys, with their options, as installed here."""
+    import onnxruntime as ort
+
+    have = ort.get_available_providers()
+    return [
+        (p, COREML_OPTIONS) if p == "CoreMLExecutionProvider" else p
+        for p in PROVIDERS[provider]
+        if p in have
+    ]
 
 
 @dataclass(frozen=True)
@@ -149,10 +164,7 @@ class Detector:
             onnx_path = onnx_path or find_onnx(spec)
             opts = ort.SessionOptions()
             opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-            wanted = [
-                p for p in PROVIDERS[provider] if p in ort.get_available_providers()
-            ]
-            session = open_session(spec, onnx_path, opts, wanted)
+            session = open_session(spec, onnx_path, opts, providers_for(provider))
             labels = labels or read_labels(spec, onnx_path)
         self.session = session
         self.labels = tuple(labels or spec.default_labels or ())
