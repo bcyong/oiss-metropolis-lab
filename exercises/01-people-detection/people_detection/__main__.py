@@ -110,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
     a.add_argument("--threshold", type=float)
     a.add_argument("--frames", type=int, default=45)
+    a.add_argument("--stride", type=int, default=1, help="use every Nth frame, to cover more of a long clip")
     a.add_argument("--max-shift", type=int, default=15, help="frames to shift each way (15 is one second)")
     a.add_argument("--data", type=Path, default=DATA)
     a.add_argument("--ignore", type=Path, help="drop person boxes in this file's ignore zones")
@@ -171,6 +172,7 @@ def _run(args) -> int:
             detector,
             frames=args.frames,
             max_shift=args.max_shift,
+            stride=args.stride,
             ignore=IgnoreZones.load(args.ignore) if args.ignore else None,
             offsets=FloorOffsets.load(args.offsets) if args.offsets else None,
         )

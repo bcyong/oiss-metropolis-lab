@@ -27,6 +27,7 @@ def align(
     detector,
     frames: int = 45,
     max_shift: int = 15,
+    stride: int = 1,
     placement: Placement = Placement(),
     ignore=None,
     offsets: FloorOffsets | None = None,
@@ -39,7 +40,7 @@ def align(
     cams = {c.name: c for c in scenario.cameras}
     floor = FloorFrame.from_bounds(scenario.floor_bounds)
     seen: dict[str, list[tuple[int, float, float]]] = {name: [] for name in cams}
-    for frame_no, images in scenario.frames(limit=frames):
+    for frame_no, images in scenario.frames(stride=stride, limit=frames):
         dets = {}
         for name, image in images.items():
             boxes, _ = detector.infer(image)
@@ -48,7 +49,10 @@ def align(
             dets[name] = boxes
         for cam, x, y, *_ in floor_points(dets, cams, floor, placement, offsets=offsets):
             seen[cam].append((frame_no, x, y))
-    log(f"{scenario.name}: {frames} frames, shifts of up to {max_shift} frames each way")
+    log(
+        f"{scenario.name}: {frames} frames" + (f", every {stride}th" if stride > 1 else "")
+        + f", shifts of up to {max_shift} frames each way"
+    )
 
     truth: dict[int, np.ndarray] = {}
 
