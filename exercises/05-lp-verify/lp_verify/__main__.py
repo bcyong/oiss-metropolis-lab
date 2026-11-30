@@ -1,4 +1,4 @@
-"""Command line for exercise 5. See exercises/05-lp-verify.md."""
+"""Command line for exercise 5. See exercises/05-lp-verify/README.md."""
 
 from __future__ import annotations
 
@@ -10,16 +10,16 @@ from pathlib import Path
 from . import intel, poselift, retailaction
 from .peoplenet import MODEL_DIR, PeopleNet, find_model
 
-ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "data"
-OUT = ROOT / "out" / "lp-verify"
+EXERCISE = Path(__file__).resolve().parents[1]  # this exercise's folder; data/ and out/ in it are gitignored
+DATA = EXERCISE / "data"
+OUT = EXERCISE / "out"
 
 
 def cmd_poselift(args: argparse.Namespace) -> int:
     root = Path(args.data)
     pairs = poselift.find_videos(root)
     if not pairs:
-        print(f"No PoseLift .pkl files under {root}. Run scripts/fetch/poselift.py for how to get them.", file=sys.stderr)
+        print(f"No PoseLift .pkl files under {root}. Run fetch/poselift.py for how to get them.", file=sys.stderr)
         return 1
     rule = poselift.Rule(**{f.name: getattr(args, f.name) for f in fields(poselift.Rule) if getattr(args, f.name, None) is not None})
     videos = [poselift.load_video(p, l) for p, l in pairs]
@@ -49,7 +49,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
     if args.source in ("all", "retailaction"):
         candidates += retailaction_candidates(Path(args.retailaction), rule, args.controls)[: args.limit or None]
     if not candidates:
-        print("No clips found. Run the fetch scripts first (see exercises/05-lp-verify.md).", file=sys.stderr)
+        print("No clips found. Run the fetch scripts first (see exercises/05-lp-verify/README.md).", file=sys.stderr)
         return 1
     detector = PeopleNet(Path(args.model) if args.model else None, args.provider)
     out = Path(args.out)
@@ -95,7 +95,7 @@ def cmd_inspect(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python -m lab.verify", description=__doc__)
+    p = argparse.ArgumentParser(prog="python -m lp_verify", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
 
     a = sub.add_parser("poselift", help="score the reach-then-conceal pose rule on PoseLift")

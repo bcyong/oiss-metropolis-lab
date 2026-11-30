@@ -17,7 +17,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]  # the repo root: models/ is shared with exercise 1
 MODEL_DIR = ROOT / "models" / "peoplenet"
 LABELS = ("person", "bag", "face")
 INPUT_W, INPUT_H = 960, 544
@@ -109,7 +109,7 @@ class PeopleNet:
         model = model or find_model()
         if model is None:
             raise FileNotFoundError(
-                f"No PeopleNet ONNX model under {MODEL_DIR}. See exercises/05-lp-verify.md for where to get it."
+                f"No PeopleNet ONNX model under {MODEL_DIR}. See exercises/05-lp-verify/README.md for where to get it."
             )
         providers = ["CoreMLExecutionProvider", "CPUExecutionProvider"] if provider == "coreml" else ["CPUExecutionProvider"]
         self.session = ort.InferenceSession(str(model), providers=providers)

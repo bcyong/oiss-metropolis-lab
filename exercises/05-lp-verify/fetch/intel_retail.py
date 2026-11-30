@@ -1,11 +1,11 @@
 """Fetch Intel's Video Summarization for Retail clips (180 MB) from Hugging Face.
 
-    uv run python scripts/fetch/intel_retail.py
+    uv run python fetch/intel_retail.py
 
   Dataset  Intel/Video_Summarization_For_Retail, file VideoSumForRetailData.zip
   License  CC BY-SA 4.0 (credit Intel; share derived media under the same license)
   Note     The clips are NOT anonymized: the card says they hold personally identifiable
-           information. lab.verify blurs faces before a clip is stored or sent to a model.
+           information. lp_verify blurs faces before a clip is stored or sent to a model.
            Keep the raw clips on your own disk and don't publish their frames.
 
 Unzips to data/intel-retail/VideoSumForRetailData/{clips/, clips_anno.json}, which git ignores.
@@ -21,8 +21,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-DEST = ROOT / "data" / "intel-retail"
+EXERCISE = Path(__file__).resolve().parents[1]  # this exercise's folder; its data/ is gitignored
+DEST = EXERCISE / "data" / "intel-retail"
 URL = "https://huggingface.co/datasets/Intel/Video_Summarization_For_Retail/resolve/main/VideoSumForRetailData.zip"
 
 

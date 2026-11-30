@@ -1,4 +1,4 @@
-from lab.verify import intel, retailaction
+from lp_verify import intel, retailaction
 from lp_fixture import intel_dataset, retailaction_dataset
 
 

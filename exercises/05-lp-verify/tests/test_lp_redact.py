@@ -1,8 +1,8 @@
 import cv2
 import numpy as np
 
-from lab.verify import peoplenet, redact
-from lab.verify.peoplenet import Box
+from lp_verify import peoplenet, redact
+from lp_verify.peoplenet import Box
 from lp_fixture import face_detector, write_clip
 
 

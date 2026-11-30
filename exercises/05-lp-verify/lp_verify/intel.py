@@ -4,13 +4,13 @@
     VideoSumForRetailData/clips_anno.json     [{"video": "<name>", "conversations": [{"from": "gpt", "value": "..."}]}]
 
 The description is the first "gpt" turn, as in Intel's own loader. The clips are CC BY-SA 4.0
-and are NOT anonymized, so lab.verify blurs faces before a clip is sent anywhere or stored.
+and are NOT anonymized, so lp_verify blurs faces before a clip is sent anywhere or stored.
 Intel's card also advises against using the set to detect theft directly; here it only
 measures whether the VLM's verdict agrees with a human-written description.
 
 Ground truth comes from the description: a clip counts as concealment when its description
 says an item went into a pocket, bag, clothing or out of sight. The words are in CONCEAL, and
-`python -m lab.verify inspect` prints how each clip was read so you can check them.
+`python -m lp_verify inspect` prints how each clip was read so you can check them.
 """
 
 from __future__ import annotations

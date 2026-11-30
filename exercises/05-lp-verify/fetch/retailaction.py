@@ -1,7 +1,7 @@
 """Fetch part of RetailAction's test split (Standard AI) from Hugging Face.
 
-    uv run python scripts/fetch/retailaction.py --accept-license          # first 400 test clips
-    uv run python scripts/fetch/retailaction.py --accept-license --limit 2501
+    uv run python fetch/retailaction.py --accept-license          # first 400 test clips
+    uv run python fetch/retailaction.py --accept-license --limit 2501
 
   Dataset  standard-cognition/RetailAction, data/test.tar (2,501 clips; the whole repo is 31.9 GB)
   License  Standard.AI Dataset License Agreement (Sep 24, 2025), in the repo's LICENSE file.
@@ -28,12 +28,12 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+EXERCISE = Path(__file__).resolve().parents[1]  # this exercise's folder; its data/ is gitignored
+sys.path.insert(0, str(EXERCISE))  # for lp_verify
 
-from lab.verify.retailaction import NOTICE  # noqa: E402
+from lp_verify.retailaction import NOTICE  # noqa: E402
 
-DEST = ROOT / "data" / "retailaction"
+DEST = EXERCISE / "data" / "retailaction"
 BASE = "https://huggingface.co/datasets/standard-cognition/RetailAction/resolve/main"
 KEEP = {"rank0_video.mp4", "rank1_video.mp4", "metadata.json"}
 SAMPLE = re.compile(r"^[A-Za-z0-9_.-]+$")

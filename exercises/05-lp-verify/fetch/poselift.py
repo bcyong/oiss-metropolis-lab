@@ -1,6 +1,6 @@
 """Check a PoseLift download (UNC Charlotte, WACV 2025): poses and labels, no video.
 
-    uv run python scripts/fetch/poselift.py
+    uv run python fetch/poselift.py
 
   Dataset  https://github.com/TeCSAR-UNCC/PoseLift, files in a Google Drive folder linked
            from its README (about 153 .pkl pose files and .npy label files)
@@ -13,7 +13,7 @@ the Drive link in the repo's README, download the folder, and unzip it into data
 run this script to check every file loads.
 
 The poses come as Python pickles. A pickle can run code when it is loaded, so the lab never
-uses pickle.load on them: lab.verify.safe_pickle rebuilds only plain data and NumPy arrays and
+uses pickle.load on them: lp_verify.safe_pickle rebuilds only plain data and NumPy arrays and
 refuses anything else. This script runs that check on every file.
 """
 
@@ -22,13 +22,13 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+EXERCISE = Path(__file__).resolve().parents[1]  # this exercise's folder; its data/ is gitignored
+sys.path.insert(0, str(EXERCISE))  # for lp_verify
 
-from lab.verify import poselift  # noqa: E402
-from lab.verify.safe_pickle import UnsafePickle  # noqa: E402
+from lp_verify import poselift  # noqa: E402
+from lp_verify.safe_pickle import UnsafePickle  # noqa: E402
 
-DEST = ROOT / "data" / "poselift"
+DEST = EXERCISE / "data" / "poselift"
 
 
 def main() -> int:

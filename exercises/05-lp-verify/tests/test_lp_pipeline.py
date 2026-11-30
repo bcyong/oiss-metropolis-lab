@@ -1,9 +1,9 @@
 import json
 
 from lab.oiss import check
-from lab.verify import pipeline, retailaction, store
-from lab.verify.feed import write_feed, write_mcap
-from lab.verify.vlm import Checker
+from lp_verify import pipeline, retailaction, store
+from lp_verify.feed import write_feed, write_mcap
+from lp_verify.vlm import Checker
 from lp_fixture import face_detector, intel_dataset, retailaction_dataset
 
 

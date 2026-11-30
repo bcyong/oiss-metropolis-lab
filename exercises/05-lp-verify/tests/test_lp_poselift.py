@@ -4,7 +4,7 @@ import pickle
 import numpy as np
 import pytest
 
-from lab.verify import poselift, safe_pickle
+from lp_verify import poselift, safe_pickle
 from lp_fixture import poselift_video
 
 

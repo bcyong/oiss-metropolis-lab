@@ -15,7 +15,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from lab.verify.peoplenet import Box
+from lp_verify.peoplenet import Box
 
 
 def write_clip(path: Path, frames: int = 12, size: tuple[int, int] = (160, 120), fps: float = 10.0) -> Path:

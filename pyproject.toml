@@ -28,4 +28,4 @@ build-backend = "setuptools.build_meta"
 include = ["lab*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "exercises"]

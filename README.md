@@ -55,7 +55,7 @@ for its public dataset. Downloads go to `data/` and output to `out/`, which git 
 | 2 | Tracking, zones and queue analytics | ZoneMetric | Not started |
 | 3 | Multi-camera tracking on the floor plan | ShopperPath | Not started |
 | 4 | Shelf detection and planogram compliance | ShelfObservation | Not started |
-| 5 | [Loss prevention verification](exercises/05-lp-verify.md) | Incident, Evidence | Ready to run |
+| 5 | [Loss prevention verification](exercises/05-lp-verify/) | Incident, Evidence | Ready to run |
 | 6 | Video search and an MCP server | Evidence | Not started |
 | 7 | DeepStream on a cloud GPU | ZoneMetric, ShopperPath | Not started |
 

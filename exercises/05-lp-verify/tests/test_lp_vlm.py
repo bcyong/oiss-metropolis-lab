@@ -2,7 +2,7 @@ import json
 
 import numpy as np
 
-from lab.verify import vlm
+from lp_verify import vlm
 
 
 def test_parse_verdicts():
