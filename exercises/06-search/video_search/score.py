@@ -14,7 +14,7 @@ with that of random caption and description pairs. A captioner that describes th
 score well above the random baseline.
 
 The patterns are a first guess at how the descriptions are worded. Read a few with
-`python -m lab.search inspect-intel` and adjust QUERIES if they miss.
+`python -m video_search inspect-intel` and adjust QUERIES if they miss.
 """
 
 from __future__ import annotations

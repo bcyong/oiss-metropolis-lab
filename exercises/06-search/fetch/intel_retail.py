@@ -1,6 +1,6 @@
 """Fetch Intel's Video Summarization for Retail clips and their descriptions.
 
-    uv run python scripts/fetch/intel_retail.py
+    uv run python exercises/06-search/fetch/intel_retail.py
 
 Source: https://huggingface.co/datasets/Intel/Video_Summarization_For_Retail
 License: CC BY-SA 4.0. Anything made from the clips, blurred Evidence clips included, carries
@@ -25,7 +25,7 @@ from pathlib import Path
 from huggingface_hub import hf_hub_download
 
 REPO = "Intel/Video_Summarization_For_Retail"
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def main() -> None:
@@ -43,7 +43,7 @@ def main() -> None:
     annos = sorted(a.dest.rglob("clips_anno.json"))
     clips = [f for f in a.dest.rglob("*") if f.suffix.lower() in (".mp4", ".avi", ".mov", ".mkv")]
     print(f"done: {len(clips)} clips, annotations {annos[0] if annos else 'not found'}")
-    print("Next: uv run python -m lab.search inspect-intel")
+    print("Next: uv run python -m video_search inspect-intel")
 
 
 if __name__ == "__main__":

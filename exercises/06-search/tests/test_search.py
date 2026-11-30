@@ -15,15 +15,15 @@ import numpy as np
 import pytest
 
 from lab.oiss import check
-from lab.search.build import build
-from lab.search.caption import scrub_appearance
-from lab.search.chunks import sha256_of, split
-from lab.search.embed import HashingEmbedder
-from lab.search.index import Index
-from lab.search.people import Box
-from lab.search.redact import Redactor
-from lab.search.sources import read_annotations
-from lab.search.stores import DATE
+from video_search.build import build
+from video_search.caption import scrub_appearance
+from video_search.chunks import sha256_of, split
+from video_search.embed import HashingEmbedder
+from video_search.index import Index
+from video_search.people import Box
+from video_search.redact import Redactor
+from video_search.sources import read_annotations
+from video_search.stores import DATE
 
 from search_fixture import (
     BlobDetector,
@@ -36,7 +36,7 @@ from search_fixture import (
     smartspaces_clip,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def frames_of(path: Path) -> list[np.ndarray]:
@@ -211,7 +211,7 @@ def test_records_at_reads_oiss_days_by_role(built):
 
 
 def test_score_reports_the_intel_queries(built):
-    from lab.search.score import caption_check, score_search
+    from video_search.score import caption_check, score_search
 
     scores = {s.query: s for s in score_search(built["index"], k=2)}
     put_back = scores["a shopper puts an item back on the shelf"]
@@ -226,7 +226,7 @@ def test_score_reports_the_intel_queries(built):
 def test_mcp_server_tools(built):
     from mcp import Client
 
-    from lab.search.server import build_server
+    from video_search.server import build_server
 
     async def run():
         async with Client(build_server(built["index"].path, "store_manager")) as client:
@@ -243,7 +243,7 @@ def test_mcp_server_tools(built):
 
 def test_agent_calls_tools_over_stdio_and_checks_citations(built, monkeypatch):
     """The agent loop against the real MCP server subprocess, with Nemotron replaced by a script."""
-    from lab.search import agent, nvidia
+    from video_search import agent, nvidia
 
     monkeypatch.setenv("NVIDIA_API_KEY", "test")
     turns = []

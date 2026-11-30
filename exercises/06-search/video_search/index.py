@@ -109,7 +109,7 @@ class Index:
         if self._embedder is None:
             name = self.meta("embedder")
             if not name:
-                raise ValueError(f"{self.path} has no chunks yet. Build it with `python -m lab.search index`.")
+                raise ValueError(f"{self.path} has no chunks yet. Build it with `python -m video_search index`.")
             self._embedder = embedder_named(name)
         return self._embedder
 

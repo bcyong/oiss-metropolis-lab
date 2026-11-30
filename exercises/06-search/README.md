@@ -19,11 +19,11 @@ store video (NVIDIA PhysicalAI-SmartSpaces retail scene; Intel Video Summarizati
 
 | VSS piece | Here |
 |---|---|
-| Stream chunking | `lab/search/chunks.py`, fixed 60 s chunks |
-| CV metadata (DeepStream with a detector) | PeopleNet person counts per chunk, from exercise 1's `lab.detect` |
-| Dense captioning (VLM) | `lab/search/caption.py`, Nemotron 3 Nano Omni on build.nvidia.com |
-| Embeddings and vector store (NeMo Retriever, Milvus) | `lab/search/embed.py` and `lab/search/index.py`, NV-EmbedQA and SQLite |
-| Search and Q&A agent | `lab/search/server.py` (MCP) and `lab/search/agent.py` (Nemotron) |
+| Stream chunking | `video_search/chunks.py`, fixed 60 s chunks |
+| CV metadata (DeepStream with a detector) | PeopleNet person counts per chunk, from exercise 1's `people_detection` |
+| Dense captioning (VLM) | `video_search/caption.py`, Nemotron 3 Nano Omni on build.nvidia.com |
+| Embeddings and vector store (NeMo Retriever, Milvus) | `video_search/embed.py` and `video_search/index.py`, NV-EmbedQA and SQLite |
+| Search and Q&A agent | `video_search/server.py` (MCP) and `video_search/agent.py` (Nemotron) |
 
 ## What you'll learn
 
@@ -64,11 +64,11 @@ merged into main, and main merged into this branch. Then, from the repo root:
 
 ```sh
 uv sync
-uv run python scripts/fetch/peoplenet.py peoplenet
-uv run python scripts/fetch/smartspaces.py --list
-uv run python scripts/fetch/smartspaces.py --scene scene_072 --cameras 2
-uv run python scripts/fetch/intel_retail.py
-uv run python -m lab.search inspect-intel
+uv run python exercises/01-people-detection/fetch/peoplenet.py peoplenet
+uv run python exercises/06-search/fetch/smartspaces.py --list
+uv run python exercises/06-search/fetch/smartspaces.py --scene scene_072 --cameras 2
+uv run python exercises/06-search/fetch/intel_retail.py
+uv run python -m video_search inspect-intel
 ```
 
 `--list` shows the 2024 scenes with their camera counts. The dataset card puts 071 to 080 in the
@@ -88,32 +88,32 @@ export NVIDIA_API_KEY=nvapi-...
 Index the Intel clips first: they are short, and they have known answers.
 
 ```sh
-uv run python -m lab.search index intel --provider coreml
-uv run python -m lab.search score
+uv run python -m video_search index intel --provider coreml
+uv run python -m video_search score
 ```
 
 Then the SmartSpaces cameras, five minutes each to start, then in full:
 
 ```sh
-uv run python -m lab.search index smartspaces --scene scene_072 --provider coreml --minutes 5
-uv run python -m lab.search index smartspaces --scene scene_072 --provider coreml
+uv run python -m video_search index smartspaces --scene scene_072 --provider coreml --minutes 5
+uv run python -m video_search index smartspaces --scene scene_072 --provider coreml
 ```
 
 Add any other exercise's store days, so the agent can cite their records too (exercise 1's
 ZoneMetrics, for example):
 
 ```sh
-uv run python -m lab.search index records out/peoplenet
+uv run python -m video_search index records out/peoplenet
 ```
 
 Search from the terminal, then ask the agent:
 
 ```sh
-uv run python -m lab.search search "a shopper puts an item back on the shelf" --store lab-lp
-uv run python -m lab.search search "" --store lab-smartspaces --order people
-uv run python -m lab.search ask "When was the most crowded minute?"
-uv run python -m lab.search ask "Show clips where someone put an item back"
-uv run python -m lab.search ask "Show clips where someone put an item back" --role department_manager
+uv run python -m video_search search "a shopper puts an item back on the shelf" --store lab-lp
+uv run python -m video_search search "" --store lab-smartspaces --order people
+uv run python -m video_search ask "When was the most crowded minute?"
+uv run python -m video_search ask "Show clips where someone put an item back"
+uv run python -m video_search ask "Show clips where someone put an item back" --role department_manager
 ```
 
 The last one should find nothing, since a department manager isn't in the clips' `accessRoles`.
@@ -138,7 +138,7 @@ uv run oiss-validate out/search/*/2026-11-17/store-layout.json out/search/*/2026
 The server speaks MCP over stdio. For Claude Code, from the repo root:
 
 ```sh
-claude mcp add oiss-video-search -- uv --directory "$PWD" run python -m lab.search serve --role store_manager
+claude mcp add oiss-video-search -- uv --directory "$PWD" run python -m video_search serve --role store_manager
 ```
 
 For Claude Desktop, add this to its MCP config with your checkout's path:
@@ -148,7 +148,7 @@ For Claude Desktop, add this to its MCP config with your checkout's path:
   "mcpServers": {
     "oiss-video-search": {
       "command": "uv",
-      "args": ["--directory", "/path/to/oiss-metropolis-lab", "run", "python", "-m", "lab.search", "serve", "--role", "store_manager"]
+      "args": ["--directory", "/path/to/oiss-metropolis-lab", "run", "python", "-m", "video_search", "serve", "--role", "store_manager"]
     }
   }
 }

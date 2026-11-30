@@ -27,7 +27,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["lab*"]
+# The shared framework, plus one package per exercise folder.
+where = [".", "exercises/06-search"]
+include = ["lab*", "video_search*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "exercises"]

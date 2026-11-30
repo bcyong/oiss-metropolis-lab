@@ -22,7 +22,7 @@ from pathlib import Path
 
 from .stores import INTEL_CAMERA, INTEL_STORE, SMARTSPACES_STORE, START
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 SMARTSPACES_DIR = ROOT / "data" / "smartspaces"
 INTEL_DIR = ROOT / "data" / "intel-retail"
 
@@ -55,7 +55,7 @@ def smartspaces_clips(scene: str, cameras: list[str] | None = None, root: Path =
         videos = [v for v in videos if v.parent.name in wanted or camera_id(v.parent.name) in wanted]
     if not videos:
         raise FileNotFoundError(
-            f"no videos for {scene} under {root}. Run: uv run python scripts/fetch/smartspaces.py --scene {scene}"
+            f"no videos for {scene} under {root}. Run: uv run python exercises/06-search/fetch/smartspaces.py --scene {scene}"
         )
     return [
         Clip(
@@ -132,7 +132,7 @@ def intel_clips(root: Path = INTEL_DIR, limit: int | None = None, gap: float = 5
 
     annos = sorted(root.rglob("clips_anno.json"))
     if not annos:
-        raise FileNotFoundError(f"no clips_anno.json under {root}. Run: uv run python scripts/fetch/intel_retail.py")
+        raise FileNotFoundError(f"no clips_anno.json under {root}. Run: uv run python exercises/06-search/fetch/intel_retail.py")
     anno = annos[0]
     clips_dir = anno.parent / "clips"
     videos = [p for p in sorted((clips_dir if clips_dir.is_dir() else anno.parent).rglob("*")) if p.suffix.lower() in (".mp4", ".avi", ".mov", ".mkv")]
@@ -164,5 +164,5 @@ def intel_clips(root: Path = INTEL_DIR, limit: int | None = None, gap: float = 5
         if limit and len(clips) >= limit:
             break
     if not clips:
-        raise FileNotFoundError(f"{anno} names no clip found in {clips_dir}. Run: uv run python -m lab.search inspect-intel")
+        raise FileNotFoundError(f"{anno} names no clip found in {clips_dir}. Run: uv run python -m video_search inspect-intel")
     return clips

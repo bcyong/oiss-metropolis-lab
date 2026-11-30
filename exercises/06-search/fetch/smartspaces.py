@@ -1,8 +1,8 @@
 """Fetch one scene of NVIDIA PhysicalAI-SmartSpaces (the 2024 multi-camera tracking set).
 
-    uv run python scripts/fetch/smartspaces.py                          # scene_072, 2 cameras
-    uv run python scripts/fetch/smartspaces.py --scene scene_073 --cameras 4
-    uv run python scripts/fetch/smartspaces.py --list                   # scenes and camera counts
+    uv run python exercises/06-search/fetch/smartspaces.py                          # scene_072, 2 cameras
+    uv run python exercises/06-search/fetch/smartspaces.py --scene scene_073 --cameras 4
+    uv run python exercises/06-search/fetch/smartspaces.py --list                   # scenes and camera counts
 
 Source: https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces
 License: CC BY 4.0. Credit NVIDIA when you show its frames. No sign-in is needed.
@@ -24,7 +24,7 @@ from pathlib import Path
 from huggingface_hub import HfApi, snapshot_download
 
 REPO = "nvidia/PhysicalAI-SmartSpaces"
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 PREFIX = "MTMC_Tracking_2024/"
 
 

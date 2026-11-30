@@ -16,9 +16,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from lab.search.people import Box
-from lab.search.sources import Clip
-from lab.search.stores import INTEL_CAMERA, INTEL_STORE, SMARTSPACES_STORE, START
+from video_search.people import Box
+from video_search.sources import Clip
+from video_search.stores import INTEL_CAMERA, INTEL_STORE, SMARTSPACES_STORE, START
 
 W, H = 320, 180
 BODY = (40, 200, 40)  # BGR green
@@ -114,7 +114,7 @@ def make_intel(root: Path, fps: int = 10) -> Path:
 
 
 def intel_test_clips(base: Path) -> list[Clip]:
-    from lab.search.sources import intel_clips
+    from video_search.sources import intel_clips
 
     return intel_clips(base.parent)
 

@@ -1,6 +1,6 @@
 """Answer a question with NVIDIA Nemotron, using the MCP server's tools.
 
-    uv run python -m lab.search ask "When was the most crowded minute?"
+    uv run python -m video_search ask "When was the most crowded minute?"
 
 The agent starts the MCP server as a subprocess and talks to it over stdio, exactly as any other
 MCP client would, so this also tests the server end to end. Nemotron 3 Ultra on build.nvidia.com
@@ -61,7 +61,7 @@ def _text_of(result) -> str:
 
 
 async def _ask(question: str, index: Path, role: str, model: str, rounds: int) -> Answer:
-    params = StdioServerParameters(command=sys.executable, args=["-m", "lab.search", "--index", str(index), "serve", "--role", role])
+    params = StdioServerParameters(command=sys.executable, args=["-m", "video_search", "--index", str(index), "serve", "--role", role])
     seen: set[str] = set()
     calls: list[dict[str, Any]] = []
     async with Client(params) as client:

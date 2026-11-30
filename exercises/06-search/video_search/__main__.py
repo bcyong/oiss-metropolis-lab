@@ -1,13 +1,13 @@
 """Exercise 6 from the command line.
 
-    uv run python -m lab.search index smartspaces --scene scene_072 --cameras camera_0650 camera_0651
-    uv run python -m lab.search index intel
-    uv run python -m lab.search index records out/peoplenet      # add exercise 1-5 store days
-    uv run python -m lab.search search "a shopper puts an item back on the shelf"
-    uv run python -m lab.search ask "When was the most crowded minute?"
-    uv run python -m lab.search score
-    uv run python -m lab.search serve                             # the MCP server, on stdio
-    uv run python -m lab.search inspect-intel
+    uv run python -m video_search index smartspaces --scene scene_072 --cameras camera_0650 camera_0651
+    uv run python -m video_search index intel
+    uv run python -m video_search index records out/peoplenet      # add exercise 1-5 store days
+    uv run python -m video_search search "a shopper puts an item back on the shelf"
+    uv run python -m video_search ask "When was the most crowded minute?"
+    uv run python -m video_search score
+    uv run python -m video_search serve                             # the MCP server, on stdio
+    uv run python -m video_search inspect-intel
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "out" / "search"
 INDEX = OUT / "index.sqlite"
 
@@ -130,7 +130,7 @@ def cmd_inspect_intel(a) -> int:
 
     annos = sorted(INTEL_DIR.rglob("clips_anno.json"))
     if not annos:
-        raise SystemExit(f"no clips_anno.json under {INTEL_DIR}. Run: uv run python scripts/fetch/intel_retail.py")
+        raise SystemExit(f"no clips_anno.json under {INTEL_DIR}. Run: uv run python exercises/06-search/fetch/intel_retail.py")
     raw = json.loads(annos[0].read_text())
     shape = f"a list of {len(raw)}" if isinstance(raw, list) else f"an object with {len(raw)} keys"
     first = raw[0] if isinstance(raw, list) and raw else next(iter(raw.items()), None) if isinstance(raw, dict) else None
@@ -143,7 +143,7 @@ def cmd_inspect_intel(a) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python -m lab.search", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(prog="python -m video_search", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--index", type=Path, default=INDEX, help=f"the SQLite index (default {INDEX.relative_to(ROOT)})")
     sub = p.add_subparsers(dest="cmd", required=True)
 
