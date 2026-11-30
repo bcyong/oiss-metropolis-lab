@@ -20,7 +20,7 @@ store video (NVIDIA PhysicalAI-SmartSpaces retail scene; Intel Video Summarizati
 | VSS piece | Here |
 |---|---|
 | Stream chunking | `video_search/chunks.py`, fixed 60 s chunks |
-| CV metadata (DeepStream with a detector) | PeopleNet person counts per chunk, from exercise 1's `people_detection` |
+| CV metadata (DeepStream with a detector) | PeopleNet person counts per chunk, from the lab's shared `lab.detectors` |
 | Dense captioning (VLM) | `video_search/caption.py`, Nemotron 3 Nano Omni on build.nvidia.com |
 | Embeddings and vector store (NeMo Retriever, Milvus) | `video_search/embed.py` and `video_search/index.py`, NV-EmbedQA and SQLite |
 | Search and Q&A agent | `video_search/server.py` (MCP) and `video_search/agent.py` (Nemotron) |
@@ -59,12 +59,13 @@ Neither dataset has wall-clock times, so the lab puts both on its lab day, 2026-
 
 ## Setup on your Mac
 
-This exercise uses exercise 1's PeopleNet runner, so it runs on a checkout that has both: exercise 1
-merged into main, and main merged into this branch. Then, from the repo root:
+This exercise runs PeopleNet with the lab's shared `lab.detectors`, which comes with exercise 1. It
+imports nothing from another exercise's folder, but it needs exercise 1 merged into main and main
+merged into this branch. Then, from the repo root:
 
 ```sh
 uv sync
-uv run python exercises/01-people-detection/fetch/peoplenet.py peoplenet
+uv run python -m lab.detectors.fetch peoplenet
 uv run python exercises/06-search/fetch/smartspaces.py --list
 uv run python exercises/06-search/fetch/smartspaces.py --scene scene_072 --cameras 2
 uv run python exercises/06-search/fetch/intel_retail.py

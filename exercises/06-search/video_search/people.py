@@ -1,6 +1,6 @@
 """People boxes for blurring and for each chunk's people counts.
 
-The detector is NVIDIA PeopleNet from exercise 1 (people_detection), which finds person, bag and face.
+The detector is NVIDIA PeopleNet from the lab's shared lab.detectors, which finds person, bag and face.
 Exercise 6 uses its person and face boxes. Anything with a detect(frame) -> list[Box] method
 works, which is how the tests run without the model.
 """
@@ -31,16 +31,16 @@ class PeopleDetector(Protocol):
 
 
 class PeopleNet:
-    """NVIDIA PeopleNet on ONNX Runtime, through exercise 1's detector."""
+    """NVIDIA PeopleNet on ONNX Runtime, through the lab's shared detector."""
 
     def __init__(self, provider: str = "cpu") -> None:
         try:
-            from people_detection.models import SPECS, Detector
-        except ImportError as e:  # exercise 1 isn't on this checkout yet
+            from lab.detectors.models import SPECS, Detector
+        except ImportError as e:  # lab.detectors isn't on this checkout yet
             raise SystemExit(
-                "Exercise 6 runs PeopleNet with exercise 1's people_detection package. Merge exercise 1 "
-                "(PR #1) into this branch first, then fetch the model with "
-                "`uv run python exercises/01-people-detection/fetch/peoplenet.py peoplenet`."
+                "Exercise 6 runs PeopleNet with the lab's shared lab.detectors, which comes with exercise 1 "
+                "(PR #1). Merge main into this branch once PR #1 is merged, then fetch the model with "
+                "`uv run python -m lab.detectors.fetch peoplenet`."
             ) from e
         spec = SPECS["peoplenet"]
         self._detector = Detector(spec, provider)
