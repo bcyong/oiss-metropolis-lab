@@ -34,9 +34,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def urls(ngc: str, version: str) -> list[str]:
     org, team, name = ngc.split("/")
-    return [
-        f"https://api.ngc.nvidia.com/v2/models/org/{org}/team/{team}/{name}/{version}/zip",
+    return [  # the first works for public models without an API key
         f"https://api.ngc.nvidia.com/v2/models/{org}/{team}/{name}/versions/{version}/zip",
+        f"https://api.ngc.nvidia.com/v2/models/org/{org}/team/{team}/{name}/{version}/zip",
     ]
 
 

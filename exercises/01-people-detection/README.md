@@ -38,7 +38,7 @@ It builds on code the exercises share, under the repo's `lab/`:
 
 - Running a TAO pretrained model outside DeepStream: its input tensor, its output tensors and how
   DetectNet_v2's coverage and box grids turn into boxes (`lab/detectors/peoplenet.py`).
-- ONNX Runtime execution providers, and what Core ML on Apple silicon buys over CPU for an INT8 model.
+- ONNX Runtime execution providers, and what Core ML on Apple silicon buys over CPU.
 - Camera calibration: from a pixel to a ray to a point on the floor, and back
   (`lab/perceive/geometry.py`, a port of the dataset's own camera model).
 - Multi-camera counting: overlapping views count one shopper twice unless they're merged.
@@ -60,7 +60,8 @@ The first fetch downloads two Perceive testcases from site 3 (006 and 007) with 
 education, and asks that no one try to identify the people or places shown.
 
 The second fetch downloads PeopleNet (`nvidia/tao/peoplenet`, version
-`deployable_quantized_onnx_v2.6.3`) to `models/peoplenet/`. It uses the NGC CLI if you have it set up
+`deployable_quantized_onnx_v2.6.3`) to `models/peoplenet/`: a float ONNX model of about 90 MB, its labels, its
+DeepStream `nvinfer` config and an INT8 calibration file that only TensorRT uses. It uses the NGC CLI if you have it set up
 (`ngc config set`), and otherwise tries NGC's public download. If NGC turns the script away, download
 that version by hand from PeopleNet's page in the NGC catalog and unzip it into `models/peoplenet/`.
 PeopleNet is under the NVIDIA Open Model License; read it on that page before you use the model.
@@ -154,7 +155,7 @@ The code was built and tested without the dataset or the model, on a made-up two
   the wrong size in Foxglove point here.
 - **The transformer's input:** ImageNet normalization is assumed, and its labels come from the file in its
   download. Its model card lists more output classes than labels, so check `inspect` before a run.
-- **Core ML:** whether Core ML takes every layer of the INT8 model, or hands some back to the CPU. The
+- **Core ML:** whether Core ML takes every layer of the model, or hands some back to the CPU. The
   bench shows which provider actually ran.
 - **The OISS demo:** the store day uses the demo's day-folder layout, but the demo only opens its own
   built-in day today, so a lab day can't be opened in it yet.
