@@ -9,7 +9,7 @@
 """
 
 from .day import Day
-from .pin import OISS_REF, OISS_VERSION
+from .pin import OISS_REF, OISS_TAG, OISS_VERSION
 from .records import LAB_SYSTEM, RECORD_TYPES, make_record, source_for
 from .validate import InvalidRecord, check
 
@@ -18,6 +18,7 @@ __all__ = [
     "InvalidRecord",
     "LAB_SYSTEM",
     "OISS_REF",
+    "OISS_TAG",
     "OISS_VERSION",
     "RECORD_TYPES",
     "check",
