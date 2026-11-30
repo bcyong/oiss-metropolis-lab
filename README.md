@@ -8,10 +8,11 @@ This repo holds the framework the exercises share. The exercises are added one a
 
 ## What's here
 
-- **`vendor/oiss`:** OISS as a git submodule, pinned to one commit. The schemas and the validator come from it.
+- **`vendor/oiss`:** OISS as a git submodule, pinned to the `v0.2` release tag. The schemas and the validator come
+  from it, and the lab writes OISS 0.2 records.
 - **`lab/oiss`:** the one way the lab writes OISS.
   - `make_record` builds the envelope: the CloudEvents fields, `source` as `urn:oiss:<store>:lab:<device>`,
-    a `dataschema` pinned to the submodule's commit, the default privacy class for the record type, and
+    a `dataschema` at the release's published schema address, the default privacy class for the record type, and
     provenance marked synthetic.
   - `check` runs the OISS validator and raises `InvalidRecord` with the reasons.
   - `Day` collects one store day, checks each record against the day's store layout, and writes it in the
@@ -61,10 +62,12 @@ for its public dataset. Downloads go to `data/` and output to `out/`, which git 
 
 ## Moving to a newer OISS
 
+Pin a released tag, not a branch:
+
 ```sh
-git -C vendor/oiss fetch && git -C vendor/oiss checkout <commit>
+git -C vendor/oiss fetch --tags && git -C vendor/oiss checkout <tag>
 ```
 
-Then set `OISS_REF` in `lab/oiss/pin.py` to the same commit, run
-`uv run python -m lab.oiss.example fixtures`, and commit all three. A test fails if the pin and the
-submodule disagree.
+Then set `OISS_VERSION`, `OISS_TAG` and `OISS_REF` (the tag's commit) in `lab/oiss/pin.py`, run
+`uv run python -m lab.oiss.example fixtures`, and commit all of it. A test fails if the pin and the
+submodule disagree, or if the version isn't one the submodule lists as released.
