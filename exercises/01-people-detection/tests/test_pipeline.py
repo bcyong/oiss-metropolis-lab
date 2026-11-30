@@ -95,3 +95,19 @@ def test_sweep_scores_every_setup_and_threshold(scenario):
     strict = rows[1]  # the blobs score 0.8, so a 0.9 cut-off drops them all
     assert strict["recall"] == 0.0
     assert "**(best)**" in markdown(fx.CASE, "Blob finder", 10, rows)
+
+
+def test_score_says_which_cameras_miss_and_how_far_off_they_are():
+    import numpy as np
+
+    from lab.perceive.occupancy import FloorPoint
+    from people_detection.score import Score, markdown
+
+    zones = [{"id": "z", "polygon": [{"x": 0, "y": 0}, {"x": 9, "y": 0}, {"x": 9, "y": 9}, {"x": 0, "y": 9}]}]
+    s = Score()
+    truth = np.array([[1.0, 1.0], [5.0, 5.0]])
+    s.add(zones, [FloorPoint(1.1, 1.0, 0.9, ("a", "b")), FloorPoint(6.5, 5.0, 0.9, ("c",))], truth)
+    out = s.summary()
+    assert out["byCamera"] == {"a": {"matched": 1, "unmatched": 0}, "b": {"matched": 1, "unmatched": 0}, "c": {"matched": 0, "unmatched": 1}}
+    assert out["unmatchedNearestTruthM"] == 1.5 and out["precision"] == 0.5 and out["recall"] == 0.5
+    assert "| c | 0 | 1 |" in markdown("x", "m", out)
