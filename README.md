@@ -20,7 +20,18 @@ This repo holds the framework the exercises share. The exercises are added one a
     and an `index.json` listing the days).
 - **`fixtures/`:** a small example store day written by `lab.oiss.example`. CI checks that it is valid OISS
   and that the writer still produces it byte for byte.
-- **`tests/`:** tests for the writer.
+- **`lab/detectors`:** NVIDIA TAO detectors (PeopleNet, PeopleNet Transformer v2) on ONNX Runtime:
+  loading, decoding, a person threshold, letterboxed and turned views for ceiling cameras
+  (`with_views`), ignore zones for things the detector mistakes for people (`IgnoreZones`),
+  `python -m lab.detectors inspect` and `python -m lab.detectors.fetch`.
+- **`lab/perceive`:** the Perceive multiview retail tracking dataset: reader, camera model, the
+  lab-tracking store, zone counting into ZoneMetric, a made-up testcase for tests, and
+  `python -m lab.perceive.fetch`.
+- **`lab/recording.py`:** MCAP recordings of frames and detections for Foxglove.
+- **`exercises/`:** one folder per exercise, each with its own code, tests and runbook. An exercise
+  imports only from `lab/` and its own folder, never from another exercise.
+- **`tests/`:** tests for everything in `lab/`. Each exercise's tests live in its folder, and none needs
+  a dataset or model.
 
 Lab records are always marked `synthetic: true`. The OISS identifiers spec requires that for demo and test
 data, and the lab's stores and items are made up even when the footage is real.
@@ -47,17 +58,18 @@ uv run oiss-validate out/lab-example/2026-11-17/store-layout.json out/lab-exampl
 
 ## Exercises
 
-Not started. Each one will add its own package under `lab/`, a store under `stores/`, and a fetch script
-for its public dataset. Downloads go to `data/` and output to `out/`, which git ignores.
+One at a time, each in its own folder under `exercises/` with its code, tests and a README to run it.
+Code more than one exercise needs goes in `lab/`. Downloads go to the repo's `data/` and `models/`, which exercises share, and output to
+`out/`, all of which git ignores.
 
 | # | Exercise | OISS records | Status |
 |---|----------|--------------|--------|
-| 1 | People detection on store cameras | ZoneMetric | Not started |
+| 1 | [People detection on store cameras](exercises/01-people-detection/) | ZoneMetric | Ready to run |
 | 2 | Tracking, zones and queue analytics | ZoneMetric | Not started |
 | 3 | Multi-camera tracking on the floor plan | ShopperPath | Not started |
 | 4 | Shelf detection and planogram compliance | ShelfObservation | Not started |
 | 5 | Loss prevention verification | Incident, Evidence | Not started |
-| 6 | [Video search and an MCP server](exercises/06-search/) | Evidence | Ready to run once exercise 1 is merged |
+| 6 | [Video search and an MCP server](exercises/06-search/) | Evidence | Ready to run |
 | 7 | DeepStream on a cloud GPU | ZoneMetric, ShopperPath | Not started |
 
 ## Moving to a newer OISS

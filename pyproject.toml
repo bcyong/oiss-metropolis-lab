@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "certifi>=2026.11.20",
+    "foxglove-sdk>=0.31.0",
     "httpx>=0.29.0",
     "huggingface-hub>=2.5.0",
     "mcp>=2.3.0",
@@ -29,8 +30,8 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 # The shared framework, plus one package per exercise folder.
-where = [".", "exercises/06-search"]
-include = ["lab*", "video_search*"]
+where = [".", "exercises/01-people-detection", "exercises/06-search"]
+include = ["lab*", "people_detection*", "video_search*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "exercises"]
