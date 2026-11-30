@@ -179,3 +179,6 @@ def test_ignore_command_learns_again_from_saved_boxes(scenario, tmp_path, capsys
     assert main([*args, "--min-share", "0.15"]) == 0
     assert "zone (5, 5) to (40, 60): 20% of frames" in capsys.readouterr().out
     assert len(IgnoreZones.load(out).for_camera("C0000001_v1")) == 1
+    assert main([*args, "--zone", "C0000002_v1:10,20,50,90"]) == 0
+    assert "zone (10, 20) to (50, 90): drawn by hand" in capsys.readouterr().out
+    assert IgnoreZones.load(out).for_camera("C0000002_v1")[0].source == "drawn"

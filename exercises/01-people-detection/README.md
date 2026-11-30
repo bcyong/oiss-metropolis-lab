@@ -162,8 +162,10 @@ The count numbers are the ones a store operator cares about: a staffing or queue
    lamp a person in `C0001025_v1`, and a privacy blur in `C0001053_v5`. Installers mask spots like
    these per camera (DeepStream's analytics plugin calls them ROI filters). The `ignore` command
    learns them: it runs the detector over the whole clip, every 5th frame, and keeps each spot where a
-   box turns up in at least a quarter of the frames and in every quarter of the clip. A shopper
-   browsing a shelf stands still for seconds, not from the first minute to the last, so they stay in.
+   box turns up in at least a quarter of the frames and at least once in every quarter of the clip. A
+   shopper browsing a shelf stands still for seconds, not from the first minute to the last, so they
+   stay in. On this clip the lamp had boxes in 31% of frames; the busiest spot a still shopper made
+   was 14%.
    Use the same detection flags as the run:
 
    ```sh
@@ -175,6 +177,14 @@ The count numbers are the ones a store operator cares about: a staffing or queue
    recording outlines them in gray, so check in Foxglove that each one sits on a thing, not a shelf
    where shoppers stop. A box that overlaps a zone by IoU 0.5 or more is dropped; someone walking past
    overlaps it only partly. `sweep` takes `--ignore` too.
+
+   The blur scores near the threshold and turns up in only 11% of frames, which a shopper who stops a
+   while can match, so learning can't tell it from one. Draw that zone by hand with `--zone`, in image
+   pixels, from the near miss the command lists for that camera:
+
+   ```sh
+   uv run python -m people_detection ignore 007_site03_sparse_tracks --from-boxes out/peoplenet/ignore/007_site03_sparse_tracks.boxes.json --zone C0001053_v5:714,63,894,356
+   ```
 
    The command also lists each camera's busiest spots that fell short, with their share of frames
    in each quarter of the clip, and saves every box it saw beside the zones as `.boxes.json`. Learn

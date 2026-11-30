@@ -17,6 +17,8 @@ from lab.detectors.ignore import (
     boxes_to_json,
     detect_frames,
     learn,
+    parse_zone,
+    with_drawn,
 )
 from lab.detectors.models import SPECS, Detector, describe
 from lab.detectors.views import parse_rotations, with_views
@@ -66,8 +68,17 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--stride", type=int, default=5, help="look at every Nth frame of the whole clip")
     g.add_argument("--limit", type=int, help="stop after this many frames (the default reads the whole clip)")
     g.add_argument("--min-share", type=float, default=MIN_SHARE, help="share of frames a spot needs a box in")
-    g.add_argument("--min-part-share", type=float, default=MIN_PART_SHARE, help="share it needs in each quarter of the clip")
+    g.add_argument("--min-part-share", type=float, default=MIN_PART_SHARE, help="share it needs in each quarter of the clip (default: once)")
     g.add_argument("--group-iou", type=float, default=GROUP_IOU, help="how alike two boxes are to count as one spot")
+    g.add_argument(
+        "--zone",
+        dest="zones",
+        action="append",
+        type=parse_zone,
+        default=[],
+        metavar="CAMERA:x1,y1,x2,y2",
+        help="add a zone by hand, in image pixels, such as a near miss that is not a person; repeat for more",
+    )
     g.add_argument("--from-boxes", type=Path, help="learn again from a saved .boxes.json, without running the detector")
     g.add_argument("--out", type=Path, help="default out/<model>/ignore/<scenario>.json, with the boxes beside it")
 
@@ -178,13 +189,15 @@ def _run(args) -> int:
             saved.parent.mkdir(parents=True, exist_ok=True)
             saved.write_text(json.dumps(boxes_to_json(seen)) + "\n")
         zones = learn(seen, group_iou=args.group_iou, min_share=args.min_share, min_part_share=args.min_part_share)
+        zones = with_drawn(zones, args.zones)
         zones.save(out)
         print(zones.note)
         for cam in sorted(c.name for c in scenario.cameras):
             found = zones.for_camera(cam)
             print(f"  {cam}: {len(found) or 'no'} zone{'' if len(found) == 1 else 's'}")
             for z in found:
-                print(f"    zone ({z.x1:.0f}, {z.y1:.0f}) to ({z.x2:.0f}, {z.y2:.0f}): {z.share:.0%} of frames, score {z.score}")
+                how = "drawn by hand" if z.source == "drawn" else f"{z.share:.0%} of frames, score {z.score}"
+                print(f"    zone ({z.x1:.0f}, {z.y1:.0f}) to ({z.x2:.0f}, {z.y2:.0f}): {how}")
             for g in zones.near_misses.get(cam, []):
                 x1, y1, x2, y2 = g["box"]
                 parts = "/".join(f"{v:.0%}" for v in g["partShares"])
