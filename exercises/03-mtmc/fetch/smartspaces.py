@@ -1,10 +1,10 @@
 """Fetch one scene of NVIDIA PhysicalAI-SmartSpaces (2024 subset) for exercise 3.
 
-    uv run python fetch/smartspaces.py --list                 # scenes with ground truth
-    uv run python fetch/smartspaces.py --list scene_041       # one scene's cameras and sizes
-    uv run python fetch/smartspaces.py                        # scene_041, its first 4 cameras
-    uv run python fetch/smartspaces.py scene_012 --cameras 4  # another scene
-    uv run python fetch/smartspaces.py scene_041 --camera-ids 264 265 --eval
+    uv run python exercises/03-mtmc/fetch/smartspaces.py --list                 # scenes with ground truth
+    uv run python exercises/03-mtmc/fetch/smartspaces.py --list scene_041       # one scene's cameras and sizes
+    uv run python exercises/03-mtmc/fetch/smartspaces.py                        # scene_041, its first 4 cameras
+    uv run python exercises/03-mtmc/fetch/smartspaces.py scene_012 --cameras 4  # another scene
+    uv run python exercises/03-mtmc/fetch/smartspaces.py scene_041 --camera-ids 264 265 --eval
 
 Source: https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces (MTMC_Tracking_2024)
 License: CC BY 4.0. Credit NVIDIA and the AI City Challenge 2024 (Wang et al., "The 8th
@@ -29,7 +29,7 @@ from huggingface_hub import HfApi, snapshot_download
 REPO = "nvidia/PhysicalAI-SmartSpaces"
 BASE = "MTMC_Tracking_2024"
 SPLITS = ("train", "val")
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_SCENE = "scene_041"
 
 

@@ -17,7 +17,7 @@ from .fusion import Settings
 from .pipeline import Options, run, write
 from .smartspaces import load_scene
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "data" / "smartspaces" / "MTMC_Tracking_2024"
 DEFAULT_START = "2026-11-17T09:00:00-08:00"
 
@@ -28,7 +28,7 @@ def resolve(scene: str) -> Path:
         return p
     found = sorted(DATA.glob(f"*/{scene}"))
     if not found:
-        raise FileNotFoundError(f"{scene} not found under {DATA}. Fetch it with fetch/smartspaces.py.")
+        raise FileNotFoundError(f"{scene} not found under {DATA}. Fetch it with exercises/03-mtmc/fetch/smartspaces.py.")
     return found[0]
 
 

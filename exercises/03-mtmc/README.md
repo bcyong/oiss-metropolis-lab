@@ -38,14 +38,12 @@ come from a random salt and change every 15 minutes, as the OISS spec requires.
 
 ## Setup on your Mac
 
-Everything for this exercise lives in this folder, and every command below runs from it. Downloads
-and output land here too, in `data/`, `models/` and `out/`, which git ignores. After the setup in
-the main README:
+Run every command below from the repo root, after the setup in the main README. Downloads go to the
+repo's `data/` and `models/` folders and output to `out/`, which git ignores.
 
 ```sh
-cd exercises/03-mtmc
 uv sync
-uv run python fetch/smartspaces.py --list
+uv run python exercises/03-mtmc/fetch/smartspaces.py --list
 ```
 
 That lists the 2024 scenes that have ground truth: train (scene_001 to scene_040) and validation
@@ -54,8 +52,8 @@ set covers warehouses, hospitals, retail and more, but doesn't say which scene i
 you commit to one:
 
 ```sh
-uv run python fetch/smartspaces.py --list scene_041
-uv run python fetch/smartspaces.py scene_041 --cameras 4
+uv run python exercises/03-mtmc/fetch/smartspaces.py --list scene_041
+uv run python exercises/03-mtmc/fetch/smartspaces.py scene_041 --cameras 4
 uv run python -m mtmc scene scene_041 --preview out/mtmc/scene_041/cameras.png
 ```
 
@@ -73,7 +71,7 @@ Expect a few tens of centimeters. Meters means the calibration was read wrong, a
 Then the re-identification model:
 
 ```sh
-uv run python fetch/reidentificationnet.py
+uv run python exercises/03-mtmc/fetch/reidentificationnet.py
 uv run python -m mtmc inspect
 ```
 
@@ -130,7 +128,7 @@ The dataset ships the AI City Challenge 2024 evaluation script. To score with it
 port, fetch it with `--eval` and run it on the files the lab wrote:
 
 ```sh
-uv run python fetch/smartspaces.py scene_041 --eval
+uv run python exercises/03-mtmc/fetch/smartspaces.py scene_041 --eval
 uv run --with pandas --with scipy --with matplotlib python data/smartspaces/MTMC_Tracking_2024/eval/main.py \
   --prediction_file out/mtmc/scene_041/pred.txt \
   --ground_truth_file out/mtmc/scene_041/ground_truth.txt \
