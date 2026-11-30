@@ -108,11 +108,17 @@ def test_score_says_which_cameras_miss_and_how_far_off_they_are():
     zones = [{"id": "z", "polygon": [{"x": 0, "y": 0}, {"x": 9, "y": 0}, {"x": 9, "y": 9}, {"x": 0, "y": 9}]}]
     s = Score()
     truth = np.array([[1.0, 1.0], [5.0, 5.0]])
-    s.add(zones, [FloorPoint(1.1, 1.0, 0.9, ("a", "b")), FloorPoint(6.5, 5.0, 0.9, ("c",))], truth)
+    points = [("a", 1.1, 1.0, 0.9, False), ("b", 1.1, 1.0, 0.9, True), ("c", 6.5, 5.0, 0.9, False)]
+    s.add(zones, [FloorPoint(1.1, 1.0, 0.9, ("a", "b")), FloorPoint(6.5, 5.0, 0.9, ("c",))], truth, points=points)
     out = s.summary()
-    assert out["byCamera"] == {"a": {"matched": 1, "unmatched": 0}, "b": {"matched": 1, "unmatched": 0}, "c": {"matched": 0, "unmatched": 1}}
+    assert out["byCamera"] == {
+        "a": {"matched": 1, "unmatched": 0, "atEdge": 0},
+        "b": {"matched": 1, "unmatched": 0, "atEdge": 1},
+        "c": {"matched": 0, "unmatched": 1, "atEdge": 0},
+    }
     assert out["unmatchedNearestTruthM"] == 1.5 and out["precision"] == 0.5 and out["recall"] == 0.5
-    assert "| c | 0 | 1 |" in markdown("x", "m", out)
+    assert "| c | 0 | 1 | 0 |" in markdown("x", "m", out)
+    assert "| b | 1 | 0 | 1 |" in markdown("x", "m", out)
 
 
 class WithLamp:

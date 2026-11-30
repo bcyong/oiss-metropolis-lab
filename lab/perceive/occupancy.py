@@ -54,14 +54,19 @@ class Placement:
         return d.center
 
 
-EDGE_PX = 4.0  # a box this close to the frame edge is cut off
+# A box within this share of the frame's width (or height) of its edge is cut off. Detectors
+# don't always put a cut-off person's box right on the border, and with a fixed 4 px most of
+# PeopleNet Transformer v2's boxes on a shopper half out of C0001025_v1's frame still counted alone.
+EDGE_SHARE = 0.01
 CUT_RADIUS = 1.5  # meters a cut-off box may sit from the person it joins
 
 
-def cut_off(d: Detection, size: tuple[int, int], edge: float = EDGE_PX) -> bool:
-    """Whether box d touches the edge of an image of size (width, height)."""
+def cut_off(d: Detection, size: tuple[int, int], edge: float | None = None) -> bool:
+    """Whether box d touches the edge of an image of size (width, height): within edge
+    pixels, or by default within EDGE_SHARE of the width or height."""
     w, h = size
-    return d.x1 <= edge or d.y1 <= edge or d.x2 >= w - edge or d.y2 >= h - edge
+    ex, ey = (edge, edge) if edge is not None else (EDGE_SHARE * w, EDGE_SHARE * h)
+    return d.x1 <= ex or d.y1 <= ey or d.x2 >= w - ex or d.y2 >= h - ey
 
 
 def floor_points(
@@ -70,10 +75,10 @@ def floor_points(
     frame: FloorFrame,
     placement: Placement = Placement(),
     label: str = "person",
-    edge: float = EDGE_PX,
+    edge: float | None = None,
 ) -> list[tuple[str, float, float, float, bool]]:
     """(camera, x, y, score, cut off) in plan meters for every box of label that lands on the
-    floor area. Cut off means the box touches the frame edge (within edge pixels)."""
+    floor area. Cut off means the box touches the frame edge, as cut_off decides."""
     out = []
     for cam_name, dets in detections.items():
         people = [d for d in dets if d.label == label]

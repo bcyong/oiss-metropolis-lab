@@ -95,7 +95,7 @@ def run(
                 truth_world = gt.at(frame_no) if gt else None
                 truth_plan = frame.to_plan(truth_world) if truth_world is not None else None
                 if score is not None:
-                    score.add(zones, people, truth_plan)
+                    score.add(zones, people, truth_plan, points=points)
                 if recorder:
                     for name, image in images.items():
                         truth_px = None

@@ -72,3 +72,11 @@ def test_windows_follow_the_clock():
     assert [r["data"]["metrics"]["peakOccupancy"] for r in recs] == [1, 2]
     for r in recs:
         check(r)
+
+
+def test_a_box_a_few_pixels_in_from_the_edge_is_still_cut_off():
+    # A detector may stop a half-visible shopper's box a few pixels short of the border.
+    size = (1920, 1080)
+    assert cut_off(Detection("person", 0.86, 9.0, 200, 260, 800), size)
+    assert not cut_off(Detection("person", 0.86, 40.0, 200, 260, 800), size)
+    assert not cut_off(Detection("person", 0.86, 9.0, 200, 260, 800), size, edge=4)

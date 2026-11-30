@@ -28,9 +28,21 @@ class Score:
     truth_counts: dict[str, list[int]] = field(default_factory=dict)
     miss_distances: list[float] = field(default_factory=list)  # unmatched detection -> nearest truth
     by_camera: dict[str, list[int]] = field(default_factory=dict)  # camera -> [matched, unmatched]
+    at_edge: dict[str, int] = field(default_factory=dict)  # camera -> boxes cut off by the frame edge
 
-    def add(self, zones: list[dict], detected: list[FloorPoint], truth_plan: np.ndarray, radius: float = 0.75) -> None:
+    def add(
+        self,
+        zones: list[dict],
+        detected: list[FloorPoint],
+        truth_plan: np.ndarray,
+        radius: float = 0.75,
+        points=(),
+    ) -> None:
+        """points, floor_points' output, lets the report count each camera's cut-off boxes."""
         self.frames += 1
+        for cam, *_, cut in (p for p in points if len(p) > 4):
+            if cut:
+                self.at_edge[cam] = self.at_edge.get(cam, 0) + 1
         for z in zones:
             poly = [(p["x"], p["y"]) for p in z["polygon"]]
             n_true = sum(point_in_polygon(x, y, poly) for x, y in truth_plan)
@@ -71,7 +83,10 @@ class Score:
             "f1": round(2 * p * r / (p + r), 3) if p + r else 0.0,
             "meanPositionErrorM": round(float(np.mean(self.position_errors)), 3) if self.position_errors else None,
             "unmatchedNearestTruthM": round(float(np.median(self.miss_distances)), 2) if self.miss_distances else None,
-            "byCamera": {cam: {"matched": m, "unmatched": u} for cam, (m, u) in sorted(self.by_camera.items())},
+            "byCamera": {
+                cam: {"matched": m, "unmatched": u, "atEdge": self.at_edge.get(cam, 0)}
+                for cam, (m, u) in sorted(self.by_camera.items())
+            },
             "zones": {},
         }
         for zid, errs in self.count_errors.items():
@@ -120,13 +135,14 @@ def markdown(name: str, model: str, summary: dict) -> str:
         lines += [
             "",
             "Where the unmatched detections come from. A merged person counts for every camera that saw it."
-            + (f" Unmatched detections sit a median {near} m from the nearest real shopper." if near is not None else ""),
+            + (f" Unmatched detections sit a median {near} m from the nearest real shopper." if near is not None else "")
+            + " Boxes at the frame edge hold only part of a person, so they join a nearby person instead of counting on their own.",
             "",
-            "| Camera | Matched | Unmatched |",
-            "|---|---|---|",
+            "| Camera | Matched | Unmatched | Boxes at the frame edge |",
+            "|---|---|---|---|",
         ]
         for cam, c in summary["byCamera"].items():
-            lines.append(f"| {cam} | {c['matched']} | {c['unmatched']} |")
+            lines.append(f"| {cam} | {c['matched']} | {c['unmatched']} | {c.get('atEdge', 0)} |")
     windows = [(zid, w) for zid, z in summary["zones"].items() for w in z.get("windows", [])]
     if windows:
         lines += ["", "| Zone | Window | avgOccupancy (lab / truth) | peakOccupancy (lab / truth) |", "|---|---|---|---|"]
