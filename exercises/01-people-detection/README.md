@@ -231,9 +231,9 @@ The code was built and tested without the dataset or the model, on a made-up two
   PeopleNet's person, bag and face. The portable rewrite of its attention layers matches a
   step-by-step reference on small made-up inputs. On 30 frames of `007_site03_sparse_tracks` on a
   Mac's CPU it scored F1 0.783 (PeopleNet's best was 0.5), at 1.65 s per image with the first
-  rewrite. The rewrite now uses one GridSample per level, which ran the attention layers about 4
-  times faster on made-up inputs, and fixes the batch size at 1 so Core ML sees fixed shapes. How
-  much of it Core ML then takes is for the next run to show.
+  rewrite. The rewrite now uses one GridSample per level and fixes the batch size at 1, which
+  brought the network to 796 ms per image on CPU and 258 ms on Core ML (10-frame bench). Whether
+  Core ML's boxes score the same as the CPU's is for the next run to show.
 - **Core ML:** whether Core ML takes every layer of the model, or hands some back to the CPU. The
   bench shows which provider actually ran.
 - **The OISS demo:** the store day uses the demo's day-folder layout, but the demo only opens its own
