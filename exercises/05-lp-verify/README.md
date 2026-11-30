@@ -32,7 +32,7 @@ Every record goes into one OISS store day, `lab-lp` on 2026-11-24, at privacy cl
   item, and the precision it buys over the trigger alone (`lp_verify/vlm.py`).
 - Privacy by construction: faces are blurred before any frame is stored or sent to a hosted model,
   the summary never describes a person, and an Incident is a signal, not an accusation
-  (`lp_verify/redact.py`, `lp_verify/store.py`).
+  (`lp_verify/redact.py`, `lp_verify/faces.py`, `lp_verify/store.py`).
 - Where OISS v0.1 runs out: there is no field for the trigger or the model's reasoning, so they go
   to `alerts.jsonl` beside the store day. That's a v0.2 proposal once you've felt the need.
 
@@ -53,21 +53,15 @@ written as H.264 that a browser plays (`brew install ffmpeg`); without it they'r
 
 ### PeopleNet
 
-The same model exercise 1 uses, in the same folder, `models/peoplenet/`, so download it once
-for both. If exercise 1 is merged:
+The shared detector code in `lab/detectors/` runs it, and the model goes to `models/peoplenet/`,
+so one download serves every exercise that uses it:
 
 ```sh
-uv run python exercises/01-people-detection/fetch/peoplenet.py peoplenet
+uv run python -m lab.detectors.fetch peoplenet
 ```
 
-Otherwise, with the NGC CLI set up (`ngc config set`):
-
-```sh
-ngc registry model download-version nvidia/tao/peoplenet:deployable_quantized_onnx_v2.6.3 --dest models/peoplenet
-```
-
-or download that version from PeopleNet's page in the NGC catalog and unzip it into
-`models/peoplenet/`. PeopleNet is under the NVIDIA Open Model License; read it on that page first.
+It uses the NGC CLI if you've set it up (`ngc config set`), and otherwise says where to download
+the version by hand. PeopleNet is under the NVIDIA Open Model License; read it on PeopleNet's NGC page first.
 
 ### The datasets
 

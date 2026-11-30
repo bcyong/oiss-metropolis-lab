@@ -15,7 +15,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from lp_verify.peoplenet import Box
+from lab.detectors.boxes import Detection
 
 
 def write_clip(path: Path, frames: int = 12, size: tuple[int, int] = (160, 120), fps: float = 10.0) -> Path:
@@ -32,12 +32,12 @@ def write_clip(path: Path, frames: int = 12, size: tuple[int, int] = (160, 120),
     return path
 
 
-def face_detector(frame: np.ndarray) -> list[Box]:
+def face_detector(frame: np.ndarray) -> list[Detection]:
     """Finds the red square the fixture draws, as PeopleNet would find a face."""
     ys, xs = np.nonzero((frame[:, :, 2] > 150) & (frame[:, :, 1] < 100) & (frame[:, :, 0] < 100))
     if xs.size == 0:
         return []
-    return [Box("face", 0.9, float(xs.min()), float(ys.min()), float(xs.max()), float(ys.max()))]
+    return [Detection("face", 0.9, float(xs.min()), float(ys.min()), float(xs.max()), float(ys.max()))]
 
 
 def intel_dataset(root: Path) -> Path:

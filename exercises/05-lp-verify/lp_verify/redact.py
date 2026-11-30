@@ -24,9 +24,9 @@ from typing import Callable, Iterable
 import cv2
 import numpy as np
 
-from .peoplenet import Box
+from lab.detectors.boxes import Detection
 
-Detector = Callable[[np.ndarray], list[Box]]
+Detector = Callable[[np.ndarray], list[Detection]]  # a frame in, boxes in its own pixels out
 
 
 @dataclass
@@ -56,22 +56,22 @@ def read_clip(path: Path, max_frames: int = 900) -> Clip:
     return Clip(frames, float(fps))
 
 
-def head_box(person: Box) -> Box:
+def head_box(person: Detection) -> Detection:
     """The top of a person box, where the head is in a standing view and most of a top view."""
     w, h = person.x2 - person.x1, person.y2 - person.y1
     side = min(w, h) * 0.55
     cx = (person.x1 + person.x2) / 2
-    return Box("face", person.score, cx - side / 1.6, person.y1, cx + side / 1.6, person.y1 + max(side, 0.22 * h))
+    return Detection("face", person.score, cx - side / 1.6, person.y1, cx + side / 1.6, person.y1 + max(side, 0.22 * h))
 
 
-def regions(boxes: Iterable[Box], mode: str = "faces") -> list[Box]:
+def regions(boxes: Iterable[Detection], mode: str = "faces") -> list[Detection]:
     boxes = list(boxes)
     if mode == "people":
         return [b for b in boxes if b.label in ("person", "face")]
     return [b for b in boxes if b.label == "face"] + [head_box(b) for b in boxes if b.label == "person"]
 
 
-def blur(frame: np.ndarray, areas: Iterable[Box], pad: float = 0.15) -> np.ndarray:
+def blur(frame: np.ndarray, areas: Iterable[Detection], pad: float = 0.15) -> np.ndarray:
     out = frame.copy()
     h, w = out.shape[:2]
     for b in areas:

@@ -8,7 +8,6 @@ from dataclasses import fields
 from pathlib import Path
 
 from . import intel, poselift, retailaction
-from .peoplenet import MODEL_DIR, PeopleNet, find_model
 
 ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
 DATA = ROOT / "data"
@@ -51,12 +50,14 @@ def cmd_verify(args: argparse.Namespace) -> int:
     if not candidates:
         print("No clips found. Run the fetch scripts first (see exercises/05-lp-verify/README.md).", file=sys.stderr)
         return 1
-    detector = PeopleNet(Path(args.model) if args.model else None, args.provider)
+    from .faces import FaceDetector
+
+    detector = FaceDetector(args.provider, Path(args.model) if args.model else None)
     out = Path(args.out)
     checker = Checker(out / "vlm-cache", args.vlm_model, args.vlm)
     print(f"{len(candidates)} candidates; faces blurred with {detector.name}; verdicts from {checker.name} ({args.vlm})")
     outcomes, folder = run(
-        candidates, out=out, detector=detector, detector_model={"name": detector.name, "version": detector.version},
+        candidates, out=out, detector=detector, detector_model=detector.provenance,
         checker=checker, frames_per_clip=args.frames, blur_mode=args.blur,
     )
     write_feed(outcomes, out)
@@ -68,17 +69,12 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
 
 def cmd_inspect(args: argparse.Namespace) -> int:
-    model = find_model()
-    print(f"PeopleNet: {model or f'not found under {MODEL_DIR}'}")
-    if model:
-        import onnxruntime as ort
+    from lab.detectors.models import SPECS, describe, find_onnx
 
-        s = ort.InferenceSession(str(model), providers=["CPUExecutionProvider"])
-        for t in s.get_inputs():
-            print(f"  input  {t.name} {t.shape}")
-        for t in s.get_outputs():
-            print(f"  output {t.name} {t.shape}")
-        print(f"  providers on this machine: {', '.join(ort.get_available_providers())}")
+    try:
+        print(describe(SPECS["peoplenet"], find_onnx(SPECS["peoplenet"])))
+    except FileNotFoundError as e:
+        print(f"PeopleNet: {e}")
     pl = poselift.find_videos(Path(args.poselift))
     print(f"PoseLift: {len(pl)} videos, {sum(1 for _, l in pl if l)} with labels, under {args.poselift}")
     if pl:
@@ -118,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--vlm", choices=["live", "replay", "off"], default="live")
     v.add_argument("--vlm-model", default=None, help="default: $NVIDIA_VISION_MODEL or Nemotron 3 Nano Omni")
     v.add_argument("--model", default=None, help="PeopleNet .onnx (default: the first under models/peoplenet/)")
-    v.add_argument("--provider", choices=["cpu", "coreml"], default="cpu")
+    v.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
     v.add_argument("--mcap", default=None, help="also write an MCAP for Foxglove here")
     v.add_argument("--out", default=str(OUT))
     v.set_defaults(fn=cmd_verify)
