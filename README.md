@@ -19,7 +19,8 @@ This repo holds the framework the exercises share. The exercises are added one a
     and an `index.json` listing the days).
 - **`fixtures/`:** a small example store day written by `lab.oiss.example`. CI checks that it is valid OISS
   and that the writer still produces it byte for byte.
-- **`tests/`:** tests for the writer.
+- **`lab/mtmc`:** exercise 3, multi-camera tracking with NVIDIA ReIdentificationNet.
+- **`tests/`:** tests for the writer and the exercises. They run without any dataset or model.
 
 Lab records are always marked `synthetic: true`. The OISS identifiers spec requires that for demo and test
 data, and the lab's stores and items are made up even when the footage is real.
@@ -53,7 +54,7 @@ for its public dataset. Downloads go to `data/` and output to `out/`, which git 
 |---|----------|--------------|--------|
 | 1 | People detection on store cameras | ZoneMetric | Not started |
 | 2 | Tracking, zones and queue analytics | ZoneMetric | Not started |
-| 3 | Multi-camera tracking on the floor plan | ShopperPath | Not started |
+| 3 | [Multi-camera tracking on the floor plan](exercises/03-multi-camera-tracking.md) | ShopperPath | Ready to run |
 | 4 | Shelf detection and planogram compliance | ShelfObservation | Not started |
 | 5 | Loss prevention verification | Incident, Evidence | Not started |
 | 6 | Video search and an MCP server | Evidence | Not started |
