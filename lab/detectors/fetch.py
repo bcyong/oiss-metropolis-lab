@@ -22,9 +22,10 @@ import argparse
 import shutil
 import subprocess
 import sys
-import urllib.request
 import zipfile
 from pathlib import Path
+
+from lab.net import download
 
 from .models import SPECS
 
@@ -58,11 +59,13 @@ def fetch(key: str) -> Path:
     for url in urls(spec.ngc, spec.version):
         print(f"GET {url}")
         try:
-            with urllib.request.urlopen(url) as r, open(archive, "wb") as f:
-                shutil.copyfileobj(r, f)
-            break
+            download(url, archive)
+            if zipfile.is_zipfile(archive):
+                break
+            print("  the reply wasn't a zip file")
         except Exception as e:  # try the next URL form
             print(f"  {e}")
+        archive.unlink(missing_ok=True)
     else:
         raise SystemExit(
             f"Could not download {spec.ngc}:{spec.version}. Open https://catalog.ngc.nvidia.com/orgs/nvidia/teams/"
