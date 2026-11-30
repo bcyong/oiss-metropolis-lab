@@ -1,6 +1,6 @@
 """Fetch NVIDIA ReIdentificationNet from the NGC catalog for exercise 3.
 
-    uv run python scripts/fetch/reidentificationnet.py
+    uv run python fetch/reidentificationnet.py
 
   nvidia/tao/reidentificationnet:deployable_v1.2
   ResNet50, 256x128 RGB person crops in, an appearance embedding out
@@ -22,10 +22,10 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from lab.mtmc.appearance import MODELS_DIR, REID_NGC, REID_VERSION  # noqa: E402
+from mtmc.appearance import MODELS_DIR, REID_NGC, REID_VERSION  # noqa: E402
 
 DEST = MODELS_DIR / "reidentificationnet"
 
@@ -74,7 +74,7 @@ def main() -> None:
     for f in sorted(dest.rglob("*")):
         if f.is_file():
             print(f"  {f.relative_to(ROOT)}  {f.stat().st_size / 1e6:.1f} MB")
-    print("next: uv run python -m lab.mtmc inspect")
+    print("next: uv run python -m mtmc inspect")
 
 
 if __name__ == "__main__":

@@ -19,8 +19,8 @@ This repo holds the framework the exercises share. The exercises are added one a
     and an `index.json` listing the days).
 - **`fixtures/`:** a small example store day written by `lab.oiss.example`. CI checks that it is valid OISS
   and that the writer still produces it byte for byte.
-- **`lab/mtmc`:** exercise 3, multi-camera tracking with NVIDIA ReIdentificationNet.
-- **`tests/`:** tests for the writer and the exercises. They run without any dataset or model.
+- **`tests/`:** tests for the writer.
+- **`exercises/`:** one folder per exercise, holding its code, tests, download scripts and runbook.
 
 Lab records are always marked `synthetic: true`. The OISS identifiers spec requires that for demo and test
 data, and the lab's stores and items are made up even when the footage is real.
@@ -47,14 +47,15 @@ uv run oiss-validate out/lab-example/2026-11-17/store-layout.json out/lab-exampl
 
 ## Exercises
 
-Not started. Each one will add its own package under `lab/`, a store under `stores/`, and a fetch script
-for its public dataset. Downloads go to `data/` and output to `out/`, which git ignores.
+Each exercise lives in its own folder under `exercises/`, with its code, tests, download scripts for its
+public dataset, and a runbook. Its downloads and output stay in that folder too, in `data/`, `models/` and
+`out/`, which git ignores. The exercises share the OISS writer in `lab/oiss`.
 
 | # | Exercise | OISS records | Status |
 |---|----------|--------------|--------|
 | 1 | People detection on store cameras | ZoneMetric | Not started |
 | 2 | Tracking, zones and queue analytics | ZoneMetric | Not started |
-| 3 | [Multi-camera tracking on the floor plan](exercises/03-multi-camera-tracking.md) | ShopperPath | Ready to run |
+| 3 | [Multi-camera tracking on the floor plan](exercises/03-mtmc/) | ShopperPath | Ready to run |
 | 4 | Shelf detection and planogram compliance | ShelfObservation | Not started |
 | 5 | Loss prevention verification | Incident, Evidence | Not started |
 | 6 | Video search and an MCP server | Evidence | Not started |

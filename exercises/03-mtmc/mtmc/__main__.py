@@ -1,4 +1,4 @@
-"""Command line for exercise 3. Run `uv run python -m lab.mtmc --help`."""
+"""Command line for exercise 3. Run `uv run python -m mtmc --help`."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from .fusion import Settings
 from .pipeline import Options, run, write
 from .smartspaces import load_scene
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "smartspaces" / "MTMC_Tracking_2024"
 DEFAULT_START = "2026-11-17T09:00:00-08:00"
 
@@ -28,12 +28,12 @@ def resolve(scene: str) -> Path:
         return p
     found = sorted(DATA.glob(f"*/{scene}"))
     if not found:
-        raise FileNotFoundError(f"{scene} not found under {DATA}. Fetch it with scripts/fetch/smartspaces.py.")
+        raise FileNotFoundError(f"{scene} not found under {DATA}. Fetch it with fetch/smartspaces.py.")
     return found[0]
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python -m lab.mtmc", description=__doc__)
+    p = argparse.ArgumentParser(prog="python -m mtmc", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
 
     i = sub.add_parser("inspect", help="print ReIdentificationNet's input and output tensors")

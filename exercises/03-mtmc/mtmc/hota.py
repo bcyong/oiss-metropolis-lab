@@ -5,7 +5,7 @@ matches each frame's predicted people to the ground truth by floor distance: sim
 is 1 - distance / 2 m, and zero beyond 2 m. HOTA then balances finding people (DetA)
 against keeping one id per person (AssA), averaged over similarity thresholds from 0.05
 to 0.95. This is the same algorithm as TrackEval's HOTA, written out in numpy so it runs
-without the evaluator; `python -m lab.mtmc run` also writes files for the official one.
+without the evaluator; `python -m mtmc run` also writes files for the official one.
 
 Input for both sides: an (N, 4) array of frame, id, x, y in world meters, one row per
 person per frame.

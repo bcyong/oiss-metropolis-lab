@@ -22,7 +22,7 @@ from typing import Iterator, Protocol
 import cv2
 import numpy as np
 
-MODELS_DIR = Path(__file__).resolve().parents[2] / "models"
+MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
 REID_NAME = "ReIdentificationNet"
 REID_VERSION = "deployable_v1.2"
 REID_NGC = "nvidia/tao/reidentificationnet"
@@ -130,7 +130,7 @@ def find_model(folder: Path | None = None) -> Path:
     found = sorted(folder.rglob("*.onnx")) if folder.exists() else []
     if not found:
         raise FileNotFoundError(
-            f"no ReIdentificationNet .onnx in {folder}. Run `uv run python scripts/fetch/reidentificationnet.py`, "
+            f"no ReIdentificationNet .onnx in {folder}. Run `uv run python fetch/reidentificationnet.py`, "
             "or pass --appearance color to use color histograms."
         )
     return found[0]

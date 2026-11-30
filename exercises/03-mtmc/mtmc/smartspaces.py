@@ -1,7 +1,7 @@
 """Read one scene of NVIDIA PhysicalAI-SmartSpaces, 2024 subset (the AI City Challenge 2024
 multi-camera people tracking set).
 
-On disk, as scripts/fetch/smartspaces.py leaves it:
+On disk, as fetch/smartspaces.py leaves it:
 
   data/smartspaces/MTMC_Tracking_2024/<split>/<scene>/
     ground_truth.txt              camera_id obj_id frame_id xmin ymin width height xworld yworld
@@ -138,7 +138,7 @@ def load_scene(folder: Path, cameras: list[int] | None = None, truth: bool = Tru
     """Load a scene folder. cameras picks camera ids (default: every camera folder present)."""
     folder = Path(folder)
     if not folder.is_dir():
-        raise FileNotFoundError(f"{folder} not found. Fetch it with scripts/fetch/smartspaces.py first.")
+        raise FileNotFoundError(f"{folder} not found. Fetch it with fetch/smartspaces.py first.")
     present = sorted(
         (int(m.group(1)), d) for d in folder.iterdir() if d.is_dir() and (m := _CAMERA_DIR.match(d.name))
     )

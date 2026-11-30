@@ -4,24 +4,29 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from lab.mtmc import detections as det
-from lab.mtmc.__main__ import main
-from lab.mtmc.appearance import ColorHistogram, ReIDNet, preprocess
-from lab.mtmc.fusion import GlobalTrack, Settings, make_piece, pair_cost
-from lab.mtmc.geometry import apply_homography, pose_from_homography, pose_from_projection
-from lab.mtmc.hota import hota
-from lab.mtmc.pipeline import Options, run, write
-from lab.mtmc.smartspaces import load_scene, read_truth
-from lab.mtmc.store import Floor, path_records
-from lab.mtmc.tracker import track
-from lab.oiss import check
+# The exercise's own package sits beside this tests folder, outside the shared lab package.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import smartspaces_fixture as fx
+from lab.oiss import check  # noqa: E402
+from mtmc import detections as det  # noqa: E402
+from mtmc.__main__ import main  # noqa: E402
+from mtmc.appearance import ColorHistogram, ReIDNet, preprocess  # noqa: E402
+from mtmc.fusion import GlobalTrack, Settings, make_piece, pair_cost  # noqa: E402
+from mtmc.geometry import apply_homography, pose_from_homography, pose_from_projection  # noqa: E402
+from mtmc.hota import hota  # noqa: E402
+from mtmc.pipeline import Options, run, write  # noqa: E402
+from mtmc.smartspaces import load_scene, read_truth  # noqa: E402
+from mtmc.store import Floor, path_records  # noqa: E402
+from mtmc.tracker import track  # noqa: E402
+
+import smartspaces_fixture as fx  # noqa: E402
 
 START = datetime.fromisoformat("2026-11-17T09:00:00-08:00")
 
@@ -117,7 +122,7 @@ def test_tracker_keeps_one_id_per_walker(scene):
 
 
 def test_pair_cost_gates_on_floor_distance():
-    from lab.mtmc.tracker import Tracklet
+    from mtmc.tracker import Tracklet
 
     frames = list(range(30))
     a = Tracklet(1, 1, frames, [np.zeros(4)] * 30)

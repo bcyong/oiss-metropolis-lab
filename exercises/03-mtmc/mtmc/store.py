@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 
 import numpy as np
 
-from ..oiss import Day, make_record
+from lab.oiss import Day, make_record
 from .fusion import GlobalTrack
 from .smartspaces import Scene
 

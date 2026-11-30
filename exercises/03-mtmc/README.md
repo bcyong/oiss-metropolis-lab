@@ -27,22 +27,25 @@ come from a random salt and change every 15 minutes, as the OISS spec requires.
 ## What you'll learn
 
 - Georeferencing: from a pixel to a point on the floor with a ground-plane homography, and recovering a
-  camera's position, yaw, pitch and field of view from its calibration (`lab/mtmc/geometry.py`).
+  camera's position, yaw, pitch and field of view from its calibration (`mtmc/geometry.py`).
 - What a per-camera tracker does before anything crosses cameras, and why one camera alone breaks a
-  person into pieces (`lab/mtmc/tracker.py`).
+  person into pieces (`mtmc/tracker.py`).
 - Re-identification with a TAO model: crop, resize to 256x128, normalize, embed, compare by cosine
-  similarity (`lab/mtmc/appearance.py`).
+  similarity (`mtmc/appearance.py`).
 - Cross-camera association as constrained clustering: overlap in time, distance on the floor, a walk
-  speed limit across hand-offs, and appearance (`lab/mtmc/fusion.py`).
-- HOTA on floor positions, the AI City Challenge 2024 metric, written out in numpy (`lab/mtmc/hota.py`).
+  speed limit across hand-offs, and appearance (`mtmc/fusion.py`).
+- HOTA on floor positions, the AI City Challenge 2024 metric, written out in numpy (`mtmc/hota.py`).
 
 ## Setup on your Mac
 
-From the repo root, after the setup in the main README:
+Everything for this exercise lives in this folder, and every command below runs from it. Downloads
+and output land here too, in `data/`, `models/` and `out/`, which git ignores. After the setup in
+the main README:
 
 ```sh
+cd exercises/03-mtmc
 uv sync
-uv run python scripts/fetch/smartspaces.py --list
+uv run python fetch/smartspaces.py --list
 ```
 
 That lists the 2024 scenes that have ground truth: train (scene_001 to scene_040) and validation
@@ -51,9 +54,9 @@ set covers warehouses, hospitals, retail and more, but doesn't say which scene i
 you commit to one:
 
 ```sh
-uv run python scripts/fetch/smartspaces.py --list scene_041
-uv run python scripts/fetch/smartspaces.py scene_041 --cameras 4
-uv run python -m lab.mtmc scene scene_041 --preview out/mtmc/scene_041/cameras.png
+uv run python fetch/smartspaces.py --list scene_041
+uv run python fetch/smartspaces.py scene_041 --cameras 4
+uv run python -m mtmc scene scene_041 --preview out/mtmc/scene_041/cameras.png
 ```
 
 The fetch takes `ground_truth.txt` and four cameras' `video.mp4` and `calibration.json` (about 200 MB per
@@ -70,8 +73,8 @@ Expect a few tens of centimeters. Meters means the calibration was read wrong, a
 Then the re-identification model:
 
 ```sh
-uv run python scripts/fetch/reidentificationnet.py
-uv run python -m lab.mtmc inspect
+uv run python fetch/reidentificationnet.py
+uv run python -m mtmc inspect
 ```
 
 That downloads ReIdentificationNet (`nvidia/tao/reidentificationnet`, version `deployable_v1.2`) to
@@ -85,19 +88,19 @@ output tensors: expect one 3x256x128 input and one embedding output.
 A minute first, with color histograms instead of the model, to see that everything lines up:
 
 ```sh
-uv run python -m lab.mtmc run scene_041 --seconds 60 --appearance color
+uv run python -m mtmc run scene_041 --seconds 60 --appearance color
 ```
 
 Then with ReIdentificationNet on Core ML, recording to MCAP for Foxglove:
 
 ```sh
-uv run python -m lab.mtmc run scene_041 --seconds 300 --provider coreml --mcap out/mtmc/scene_041.mcap
+uv run python -m mtmc run scene_041 --seconds 300 --provider coreml --mcap out/mtmc/scene_041.mcap
 ```
 
 And the whole scene once you're happy:
 
 ```sh
-uv run python -m lab.mtmc run scene_041 --provider coreml
+uv run python -m mtmc run scene_041 --provider coreml
 ```
 
 It prints two scores. "Tracklets only" treats every camera's tracklet as its own person, which is what
@@ -127,7 +130,7 @@ The dataset ships the AI City Challenge 2024 evaluation script. To score with it
 port, fetch it with `--eval` and run it on the files the lab wrote:
 
 ```sh
-uv run python scripts/fetch/smartspaces.py scene_041 --eval
+uv run python fetch/smartspaces.py scene_041 --eval
 uv run --with pandas --with scipy --with matplotlib python data/smartspaces/MTMC_Tracking_2024/eval/main.py \
   --prediction_file out/mtmc/scene_041/pred.txt \
   --ground_truth_file out/mtmc/scene_041/ground_truth.txt \
