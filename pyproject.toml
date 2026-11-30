@@ -7,6 +7,7 @@ requires-python = ">=3.11"
 dependencies = [
     "certifi>=2026.11.20",
     "foxglove-sdk>=0.31.0",
+    "huggingface-hub>=2.5.0",
     "numpy>=2.4.6",
     "oiss-validate",
     "onnxruntime>=1.32.0",
@@ -26,9 +27,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-# The shared framework is lab/; each exercise's package lives in its own folder.
-where = [".", "exercises/04-shelf"]
-include = ["lab*", "shelf*"]
+# The shared framework, plus one package per exercise folder.
+where = [".", "exercises/01-people-detection", "exercises/04-shelf"]
+include = ["lab*", "people_detection*", "shelf*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "exercises"]
