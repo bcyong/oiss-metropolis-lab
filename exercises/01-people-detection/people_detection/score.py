@@ -13,8 +13,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .geometry import point_in_polygon
-from .occupancy import FloorPoint, OccupancySeries
+from lab.perceive.geometry import point_in_polygon
+from lab.perceive.occupancy import FloorPoint, OccupancySeries
 
 
 @dataclass

@@ -21,7 +21,7 @@ import numpy as np
 
 from lab.oiss import make_record
 
-from .boxes import Detection
+from lab.detectors.boxes import Detection
 from .geometry import Camera, point_in_polygon
 from .store import STORE, FloorFrame
 

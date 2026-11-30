@@ -21,18 +21,26 @@ points go only to an optional MCAP recording on your own disk.
 
 ## What's in this folder
 
-- **`people_detection/`:** the pipeline, run as `uv run python -m people_detection`.
-- **`fetch/`:** downloads for the Perceive testcases and the PeopleNet models.
+- **`people_detection/`:** the pipeline, scoring and latency bench, run as `uv run python -m people_detection`.
 - **`zones/`:** optional zone files for the store.
-- **`tests/`:** tests that run in CI without the dataset or the model.
+- **`tests/`:** an end-to-end test that runs in CI without the dataset or the model.
+
+It builds on code the exercises share, under the repo's `lab/`:
+
+- **`lab/detectors`:** PeopleNet and PeopleNet Transformer v2 on ONNX Runtime, their decoders and
+  their download.
+- **`lab/perceive`:** the Perceive dataset reader and camera model, the lab-tracking store, zone
+  counting into ZoneMetric records, and the dataset download.
+- **`lab/recording.py`:** the MCAP recording for Foxglove.
+- **`lab/oiss`:** the OISS record writer every exercise uses.
 
 ## What you'll learn
 
 - Running a TAO pretrained model outside DeepStream: its input tensor, its output tensors and how
-  DetectNet_v2's coverage and box grids turn into boxes (`people_detection/peoplenet.py`).
+  DetectNet_v2's coverage and box grids turn into boxes (`lab/detectors/peoplenet.py`).
 - ONNX Runtime execution providers, and what Core ML on Apple silicon buys over CPU for an INT8 model.
 - Camera calibration: from a pixel to a ray to a point on the floor, and back
-  (`people_detection/geometry.py`, a port of the dataset's own camera model).
+  (`lab/perceive/geometry.py`, a port of the dataset's own camera model).
 - Multi-camera counting: overlapping views count one shopper twice unless they're merged.
 - Scoring a detector the way an operator would: is the zone count right, not just are the boxes right.
 
@@ -43,8 +51,8 @@ repo's `data/` and `models/`, which later exercises share, and output to `out/`.
 
 ```sh
 uv sync
-uv run python exercises/01-people-detection/fetch/perceive.py
-uv run python exercises/01-people-detection/fetch/peoplenet.py peoplenet
+uv run python -m lab.perceive.fetch
+uv run python -m lab.detectors.fetch peoplenet
 ```
 
 The first fetch downloads two Perceive testcases from site 3 (006 and 007) with their calibration to
@@ -60,7 +68,7 @@ PeopleNet is under the NVIDIA Open Model License; read it on that page before yo
 Check what you got:
 
 ```sh
-uv run python -m people_detection inspect peoplenet
+uv run python -m lab.detectors inspect peoplenet
 ```
 
 That prints the input and output tensors (what Netron would show you), the labels and the execution
@@ -126,7 +134,7 @@ The count numbers are the ones a store operator cares about: a staffing or queue
 3. **Draw zones.** The store has one zone, `sales-floor`, over the tracked area. Add
    `zones/site03_scene03.zones.json` in this folder to count by aisle or by the entrance instead;
    [zones/README.md](zones/README.md) has the format. Exercise 2 builds on this.
-4. **Try PeopleNet Transformer v2.** Fetch it with `uv run python exercises/01-people-detection/fetch/peoplenet.py peoplenet-transformer`
+4. **Try PeopleNet Transformer v2.** Fetch it with `uv run python -m lab.detectors.fetch peoplenet-transformer`
    (about 200 MB), check its labels with `inspect`, then run with `--model peoplenet-transformer` and bench
    both models. It's a DINO detector with a FAN-Small backbone: slower, and expected to do better on
    crowded and partly hidden shoppers.
@@ -134,7 +142,7 @@ The count numbers are the ones a store operator cares about: a staffing or queue
 ## What's not checked yet
 
 The code was built and tested without the dataset or the model, on a made-up two-camera store in
-[tests/perceive_fixture.py](tests/perceive_fixture.py). These need your first run to confirm:
+`lab/perceive/synthetic.py`. These need your first run to confirm:
 
 - **Ground-truth timing:** the tracks are read as starting at the first video frame. If the ground-truth
   overlay in Foxglove runs ahead of or behind the shoppers, this is why.
@@ -154,6 +162,6 @@ The code was built and tested without the dataset or the model, on a made-up two
 ## Data and model credits
 
 - Perceive multiview retail tracking dataset, CC BY-NC 4.0. Its code, github.com/prcvlabs/multiview, is
-  Apache 2.0; the camera model in `people_detection/geometry.py` follows it.
+  Apache 2.0; the camera model in `lab/perceive/geometry.py` follows it.
 - NVIDIA PeopleNet and PeopleNet Transformer v2 from the NGC catalog, NVIDIA Open Model License.
   Neither the data nor the models are committed here.

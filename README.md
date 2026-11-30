@@ -19,9 +19,16 @@ This repo holds the framework the exercises share. The exercises are added one a
     and an `index.json` listing the days).
 - **`fixtures/`:** a small example store day written by `lab.oiss.example`. CI checks that it is valid OISS
   and that the writer still produces it byte for byte.
-- **`exercises/`:** one folder per exercise, each with its own code, fetch scripts, tests and runbook.
-- **`tests/`:** tests for the writer. Each exercise's tests live in its folder, and none needs a dataset
-  or model.
+- **`lab/detectors`:** NVIDIA TAO detectors (PeopleNet, PeopleNet Transformer v2) on ONNX Runtime:
+  loading, decoding, `python -m lab.detectors inspect` and `python -m lab.detectors.fetch`.
+- **`lab/perceive`:** the Perceive multiview retail tracking dataset: reader, camera model, the
+  lab-tracking store, zone counting into ZoneMetric, a made-up testcase for tests, and
+  `python -m lab.perceive.fetch`.
+- **`lab/recording.py`:** MCAP recordings of frames and detections for Foxglove.
+- **`exercises/`:** one folder per exercise, each with its own code, tests and runbook. An exercise
+  imports only from `lab/` and its own folder, never from another exercise.
+- **`tests/`:** tests for everything in `lab/`. Each exercise's tests live in its folder, and none needs
+  a dataset or model.
 
 Lab records are always marked `synthetic: true`. The OISS identifiers spec requires that for demo and test
 data, and the lab's stores and items are made up even when the footage is real.
@@ -48,8 +55,8 @@ uv run oiss-validate out/lab-example/2026-11-17/store-layout.json out/lab-exampl
 
 ## Exercises
 
-One at a time, each in its own folder under `exercises/` with its code, fetch scripts, tests and a
-README to run it. Downloads go to the repo's `data/` and `models/`, which exercises share, and output to
+One at a time, each in its own folder under `exercises/` with its code, tests and a README to run it.
+Code more than one exercise needs goes in `lab/`. Downloads go to the repo's `data/` and `models/`, which exercises share, and output to
 `out/`, all of which git ignores.
 
 | # | Exercise | OISS records | Status |

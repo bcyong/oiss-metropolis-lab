@@ -5,7 +5,7 @@ in meters. The Perceive world frame is also right-handed with z up, so the lab m
 origin to the corner of the scene's tracked floor area and keeps the axes: OISS x is
 world x minus the area's left edge, OISS y is world y minus its top edge.
 
-Zones come from this exercise's zones/<scene>.zones.json, drawn in OISS floor coordinates.
+Zones come from an exercise's zones/<scene>.zones.json, drawn in OISS floor coordinates.
 Without one the store gets a single sales-floor zone over the whole tracked area, which is
 all Ex 1 needs; Ex 2 draws the entrance and aisle zones.
 """
@@ -23,10 +23,9 @@ import numpy as np
 from lab.oiss import make_record
 
 from .geometry import Camera, point_in_polygon
-from .perceive import Scenario
+from .dataset import Scenario
 
 STORE = "lab-tracking"
-STORES_DIR = Path(__file__).resolve().parents[1] / "zones"
 
 
 @dataclass(frozen=True)
@@ -64,9 +63,9 @@ def default_zones(frame: FloorFrame) -> list[dict]:
     ]
 
 
-def load_zones(scene_key: str, frame: FloorFrame, zones_dir: Path = STORES_DIR) -> list[dict]:
-    path = zones_dir / f"{scene_key}.zones.json"
-    if path.exists():
+def load_zones(scene_key: str, frame: FloorFrame, zones_dir: Path | None = None) -> list[dict]:
+    path = zones_dir / f"{scene_key}.zones.json" if zones_dir else None
+    if path and path.exists():
         return json.loads(path.read_text())["zones"]
     return default_zones(frame)
 
@@ -108,7 +107,7 @@ def camera_id(name: str) -> str:
     return name.lower().replace("_", "-")
 
 
-def layout_record(scenario: Scenario, day_start: datetime, zones_dir: Path = STORES_DIR) -> dict:
+def layout_record(scenario: Scenario, day_start: datetime, zones_dir: Path | None = None) -> dict:
     frame = FloorFrame.from_bounds(scenario.floor_bounds)
     zones = load_zones(scenario.scene_key, frame, zones_dir)
     return make_record(

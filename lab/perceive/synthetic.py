@@ -1,4 +1,4 @@
-"""A tiny made-up Perceive-style testcase, written into a temp folder for tests.
+"""A tiny made-up Perceive-style testcase, for tests that need one without the dataset.
 
 Two straight-down pinhole cameras 3 m up, expressed in the dataset's own file formats
 (a polynomial<8> model whose only nonzero terms are linear, and a scene pose quaternion
@@ -14,8 +14,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from people_detection.boxes import Detection
-from people_detection.geometry import KK
+from lab.detectors.boxes import Detection
+from .geometry import KK
 
 W, H = 896, 672
 FOCAL = 500.0

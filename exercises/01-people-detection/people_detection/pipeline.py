@@ -22,12 +22,15 @@ import numpy as np
 
 from lab.oiss import Day
 
-from .models import Detector
-from .occupancy import OccupancySeries, Placement, floor_points, merge_views
-from .perceive import Scenario
-from .recording import Recorder
+from lab.detectors.models import Detector
+from lab.perceive.dataset import Scenario, scenario_starts
+from lab.perceive.occupancy import OccupancySeries, Placement, floor_points, merge_views
+from lab.recording import Recorder
+from lab.perceive.store import FloorFrame, camera_id, layout_record
+
 from .score import Score, markdown
-from .store import STORES_DIR, FloorFrame, camera_id, layout_record
+
+ZONES_DIR = Path(__file__).resolve().parents[1] / "zones"  # this exercise's zone files
 
 
 @dataclass
@@ -37,18 +40,6 @@ class ScenarioResult:
     latency_ms: list[float] = field(default_factory=list)
     records: list[dict] = field(default_factory=list)
     score: dict | None = None
-
-
-def scenario_starts(day_start: datetime, scenarios: list[Scenario], gap_minutes: int = 5) -> list[datetime]:
-    """Lay scenarios out one after another on the lab day, each starting on a whole minute
-    so its 1-minute windows line up with the clock. Perceive strips recording dates."""
-    starts, t = [], day_start
-    for s in scenarios:
-        starts.append(t)
-        n = s.ground_truth.frames if s.ground_truth else 0
-        length = timedelta(seconds=max(n / s.fps, 60))
-        t = (t + length + timedelta(minutes=gap_minutes)).replace(second=0, microsecond=0)
-    return starts
 
 
 def run(
@@ -61,7 +52,7 @@ def run(
     stride: int = 1,
     limit: int | None = None,
     placement: Placement = Placement(),
-    zones_dir: Path = STORES_DIR,
+    zones_dir: Path | None = ZONES_DIR,
     log=print,
 ) -> list[ScenarioResult]:
     keys = {s.scene_key for s in scenarios}

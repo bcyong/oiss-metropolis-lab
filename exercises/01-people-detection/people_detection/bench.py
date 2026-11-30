@@ -6,8 +6,8 @@ import time
 
 import numpy as np
 
-from .models import SPECS, Detector
-from .perceive import Scenario
+from lab.detectors.models import SPECS, Detector
+from lab.perceive.dataset import Scenario
 
 
 def frames_for_bench(scenario: Scenario, count: int) -> list[np.ndarray]:

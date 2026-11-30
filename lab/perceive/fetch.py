@@ -1,7 +1,7 @@
 """Fetch Perceive multiview retail tracking testcases and their calibration.
 
-    uv run python fetch/perceive.py                     # 006 and 007 (site03)
-    uv run python fetch/perceive.py 011_site06_standing
+    uv run python -m lab.perceive.fetch                       # 006 and 007 (site03)
+    uv run python -m lab.perceive.fetch 011_site06_standing
 
 Source: https://huggingface.co/datasets/prcvlabs/multiview-retail-tracking
 License: CC BY-NC 4.0 (non-commercial research and education). The dataset asks users
@@ -22,7 +22,7 @@ from pathlib import Path
 from huggingface_hub import snapshot_download
 
 REPO = "prcvlabs/multiview-retail-tracking"
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 DEFAULT = ["006_site03_tracks", "007_site03_sparse_tracks"]
 
 

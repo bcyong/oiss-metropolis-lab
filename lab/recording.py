@@ -27,7 +27,7 @@ from foxglove.messages import (
     Timestamp,
 )
 
-from .boxes import Detection
+from .detectors.boxes import Detection
 
 HUMAN = "Human"
 GREEN = Color(r=0.2, g=0.85, b=0.4, a=1.0)

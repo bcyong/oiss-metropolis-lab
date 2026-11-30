@@ -8,9 +8,9 @@ from datetime import datetime
 from pathlib import Path
 
 from .bench import bench, frames_for_bench, markdown as bench_markdown
-from .models import SPECS, Detector, describe
-from .occupancy import Placement
-from .perceive import Scenario
+from lab.detectors.models import SPECS, Detector, describe
+from lab.perceive.occupancy import Placement
+from lab.perceive.dataset import Scenario
 from .pipeline import run
 
 ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared

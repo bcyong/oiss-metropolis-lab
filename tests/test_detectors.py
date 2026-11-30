@@ -1,12 +1,13 @@
-"""The PeopleNet decoders, NMS and preprocessing, on hand-built tensors."""
+"""The PeopleNet decoders, NMS, preprocessing and Detector, on hand-built tensors."""
 
 import numpy as np
 import pytest
 
-from people_detection.boxes import Detection, nms, nms_per_class
-from people_detection.peoplenet import GridDecoder
-from people_detection.preprocess import IMAGENET_MEAN, IMAGENET_STD, Preprocess, left_half, to_tensor
-from people_detection.transformer import QueryDecoder
+from lab.detectors.boxes import Detection, nms, nms_per_class
+from lab.detectors.peoplenet import GridDecoder
+from lab.detectors.models import SPECS, Detector
+from lab.detectors.preprocess import IMAGENET_MEAN, IMAGENET_STD, Preprocess, left_half, to_tensor
+from lab.detectors.transformer import QueryDecoder
 
 
 def encode_grid(boxes, labels=("person", "bag", "face"), size=(960, 544), stride=16, norm=35.0, score=0.9):
@@ -77,3 +78,38 @@ def test_preprocess_makes_rgb_nchw_in_the_model_size():
     assert t[0, 2].mean() == pytest.approx(1.0) and t[0, 0].mean() == 0.0  # blue lands in channel 2
     norm = to_tensor(left_half(frame), Preprocess(mean=IMAGENET_MEAN, std=IMAGENET_STD))
     assert norm[0, 0].mean() == pytest.approx(-IMAGENET_MEAN[0] / IMAGENET_STD[0], abs=1e-5)
+
+
+class FakeSession:
+    """Answers like a PeopleNet ONNX session: one confident person in the middle."""
+
+    class _T:
+        def __init__(self, name, shape):
+            self.name, self.shape = name, shape
+
+    def get_inputs(self):
+        return [self._T("input_1:0", [1, 3, 544, 960])]
+
+    def get_outputs(self):
+        return [self._T("output_bbox/BiasAdd:0", [1, 12, 34, 60]), self._T("output_cov/Sigmoid:0", [1, 3, 34, 60])]
+
+    def get_providers(self):
+        return ["CPUExecutionProvider"]
+
+    def run(self, names, feeds):
+        (x,) = feeds.values()
+        assert x.shape == (1, 3, 544, 960) and x.dtype == np.float32
+        cov = np.zeros((1, 3, 34, 60), np.float32)
+        bbox = np.zeros((1, 12, 34, 60), np.float32)
+        cov[0, 0, 17, 30] = 0.9
+        bbox[0, 0:4, 17, 30] = [1.0, 1.5, 1.0, 1.5]
+        return [bbox, cov] if names[0].startswith("output_bbox") else [cov, bbox]
+
+
+def test_detector_finds_tensors_by_name_and_scales_boxes_to_the_frame():
+    det = Detector(SPECS["peoplenet"], session=FakeSession(), labels=("person", "bag", "face"))
+    boxes, ms = det.infer(np.zeros((672, 896, 3), np.uint8))
+    (b,) = boxes
+    assert b.label == "person" and b.score == pytest.approx(0.9) and ms >= 0
+    cx, cy = (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2
+    assert cx == pytest.approx(30 * 16 * 896 / 960, rel=0.05) and cy == pytest.approx(17 * 16 * 672 / 544, rel=0.05)

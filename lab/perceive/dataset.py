@@ -1,7 +1,7 @@
 """Read the Perceive multiview retail tracking dataset (CC BY-NC 4.0).
 
 The dataset lives on Hugging Face as prcvlabs/multiview-retail-tracking and is fetched to
-data/perceive by fetch/perceive.py. The parts used here:
+data/perceive by `python -m lab.perceive.fetch`. The parts used here:
 
   testcases/<name>/manifest.json      scene key and one video per stereo camera
   testcases/<name>/C<id>_v<k>.mp4     1792x672 side-by-side stereo, 15 fps
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from functools import cached_property
 from pathlib import Path
 from typing import Iterator
@@ -104,7 +105,7 @@ class Scenario:
             return _load(exact)
         found = sorted(scenes.glob(f"{self.scene_key}*.json"))
         if not found:
-            raise FileNotFoundError(f"no scene file for {self.scene_key} in {scenes}. Run exercises/01-people-detection/fetch/perceive.py.")
+            raise FileNotFoundError(f"no scene file for {self.scene_key} in {scenes}. Run: uv run python -m lab.perceive.fetch")
         return _load(found[0])
 
     @property
@@ -158,7 +159,7 @@ class Scenario:
         try:
             for name, cap in caps.items():
                 if not cap.isOpened():
-                    raise FileNotFoundError(f"cannot open {self.video(name)}. Run exercises/01-people-detection/fetch/perceive.py.")
+                    raise FileNotFoundError(f"cannot open {self.video(name)}. Run: uv run python -m lab.perceive.fetch")
             n = 0
             frame_no = 0
             while limit is None or n < limit:
@@ -180,3 +181,15 @@ class Scenario:
 def _load(path: Path) -> dict:
     with open(path) as f:
         return json.load(f)
+
+
+def scenario_starts(day_start: datetime, scenarios: list[Scenario], gap_minutes: int = 5) -> list[datetime]:
+    """Lay scenarios out one after another on the lab day, each starting on a whole minute
+    so its 1-minute windows line up with the clock. Perceive strips recording dates."""
+    starts, t = [], day_start
+    for s in scenarios:
+        starts.append(t)
+        n = s.ground_truth.frames if s.ground_truth else 0
+        length = timedelta(seconds=max(n / s.fps, 60))
+        t = (t + length + timedelta(minutes=gap_minutes)).replace(second=0, microsecond=0)
+    return starts
