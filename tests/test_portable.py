@@ -15,13 +15,21 @@ S = sum(h * w for h, w in LEVELS)
 LQ = 6
 
 
-def plugin_model(tmp_path, *, matmul_after: bool, shapes_from_graph: bool):
+def plugin_model(
+    tmp_path,
+    *,
+    matmul_after: bool,
+    shapes_from_graph: bool,
+    double_locations: bool = False,
+):
     """A tiny model with one plugin node, fed by inputs so the test can set every tensor."""
     image = helper.make_tensor_value_info("image", TensorProto.FLOAT, [1, 3, 8, 10])
     ins = [
         helper.make_tensor_value_info("value", TensorProto.FLOAT, [N, S, M, D]),
         helper.make_tensor_value_info(
-            "loc", TensorProto.FLOAT, [N, LQ, M, len(LEVELS), P, 2]
+            "loc",
+            TensorProto.DOUBLE if double_locations else TensorProto.FLOAT,
+            [N, LQ, M, len(LEVELS), P, 2],
         ),
         helper.make_tensor_value_info(
             "att", TensorProto.FLOAT, [N, LQ, M, len(LEVELS), P]
@@ -143,7 +151,25 @@ def test_loading_the_original_names_the_rewrite_and_the_rewrite_is_preferred(tmp
 
     spec = SPECS["peoplenet-transformer"]
     src = plugin_model(tmp_path, matmul_after=False, shapes_from_graph=False)
-    with pytest.raises(RuntimeError, match="lab.detectors portable peoplenet-transformer"):
+    with pytest.raises(
+        RuntimeError, match="lab.detectors portable peoplenet-transformer"
+    ):
         open_session(spec, src)
     make_portable(src, input_shape=(1, 3, 8, 10), log=lambda *_: None)
     assert find_onnx(spec, tmp_path).name == "dino.portable.onnx"
+
+
+def test_rewrite_takes_64_bit_sampling_locations_as_taos_export_can(tmp_path):
+    src = plugin_model(
+        tmp_path, matmul_after=True, shapes_from_graph=True, double_locations=True
+    )
+    dest = make_portable(src, input_shape=(1, 3, 8, 10), log=lambda *_: None)
+    feeds = inputs()
+    want = reference(
+        feeds["value"], np.array(LEVELS), feeds["loc"], feeds["att"]
+    ).reshape(N, LQ, M * D)
+    feeds["loc"] = feeds["loc"].astype(np.float64)
+    (out,) = ort.InferenceSession(str(dest), providers=["CPUExecutionProvider"]).run(
+        None, feeds
+    )
+    np.testing.assert_allclose(out, want, atol=1e-5)

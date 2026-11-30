@@ -18,7 +18,8 @@ samples weighted by learned attention weights. Its inputs:
 
 and its output is N x Lq x M x D. Sampling follows PyTorch's grid_sample with
 align_corners=False and zero padding, as Deformable DETR's reference code does: a location
-x maps to pixel x * W - 0.5, and points off the map read as zero.
+x maps to pixel x * W - 0.5, and points off the map read as zero. Inputs are cast to 32-bit
+floats first, since TAO's exports can pass some of them as 64-bit.
 
 The rewrite gathers the four neighbouring pixels of every sampling point from the flattened
 value map, so it needs only Gather, arithmetic, MatMul and reshapes (opset 11 or later), not
@@ -134,6 +135,12 @@ def _attention(
     from onnx import TensorProto, helper
 
     f32, i64 = np.float32, np.int64
+    # TAO's export can hand the plugin 64-bit locations or weights (TensorRT casts them
+    # itself), so the rewrite works in 32-bit floats throughout, like the plugin.
+    value, locations, weights = (
+        b.op("Cast", [t], "f32", to=TensorProto.FLOAT)
+        for t in (value, locations, weights)
+    )
     vshape = b.op("Shape", [value])
     n_, m_, d_ = b.dim(vshape, 0), b.dim(vshape, 2), b.dim(vshape, 3)
     zero, one = b.const([0], i64), b.const([1], i64)
@@ -398,7 +405,8 @@ def _runs(model, input_shape) -> str | None:
         feeds = {first.name: np.zeros(input_shape, np.float32)}
         for i in rest:
             feeds[i.name] = np.zeros(
-                [d if isinstance(d, int) else 1 for d in i.shape], np.float32
+                [d if isinstance(d, int) else 1 for d in i.shape],
+                np.float64 if i.type == "tensor(double)" else np.float32,
             )
         sess.run(None, feeds)
     except Exception as e:  # ONNX Runtime raises its own error types
