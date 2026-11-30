@@ -7,7 +7,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from .align import align, markdown as align_markdown, steps_markdown
+from .align import align, learn_offsets, markdown as align_markdown, steps_markdown
+from lab.perceive.offsets import FloorOffsets
 from .bench import bench, frames_for_bench, markdown as bench_markdown
 from lab.detectors.ignore import (
     GROUP_IOU,
@@ -57,6 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--anchor", choices=["center", "bottom"], default="center")
     r.add_argument("--height", type=float, default=0.9, help="meters above the floor the anchor is taken to be")
     r.add_argument("--ignore", type=Path, help="drop person boxes in this file's ignore zones (from the ignore command)")
+    r.add_argument("--offsets", type=Path, help="move each camera's floor points by the steps in this file (from the align command)")
 
     g = sub.add_parser("ignore", help="learn each camera's ignore zones: spots where boxes stay put through the whole clip")
     g.add_argument("scenario")
@@ -113,6 +115,8 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--ignore", type=Path, help="drop person boxes in this file's ignore zones")
     a.add_argument("--out", type=Path, help="default out/<model>/reports/align-<scenario>.md")
     a.add_argument("--camera", help="also list this camera's points frame by frame, with each one's step to the truth")
+    a.add_argument("--offsets", type=Path, help="apply these steps first, to check a correction learned on another clip")
+    a.add_argument("--save-offsets", type=Path, help="default out/<model>/offsets/<scenario>.json; not written when --offsets is given")
 
     args = p.parse_args(argv)
     try:
@@ -146,6 +150,7 @@ def _run(args) -> int:
             limit=args.limit,
             placement=Placement(args.anchor, args.height),
             ignore=IgnoreZones.load(args.ignore) if args.ignore else None,
+            offsets=FloorOffsets.load(args.offsets) if args.offsets else None,
         )
         for res in results:
             ms = sum(res.latency_ms) / max(len(res.latency_ms), 1)
@@ -167,8 +172,10 @@ def _run(args) -> int:
             frames=args.frames,
             max_shift=args.max_shift,
             ignore=IgnoreZones.load(args.ignore) if args.ignore else None,
+            offsets=FloorOffsets.load(args.offsets) if args.offsets else None,
         )
-        out = args.out or ROOT / "out" / args.model / "reports" / f"align-{args.scenario}.md"
+        suffix = "-corrected" if args.offsets else ""
+        out = args.out or ROOT / "out" / args.model / "reports" / f"align-{args.scenario}{suffix}.md"
         out.parent.mkdir(parents=True, exist_ok=True)
         text = align_markdown(args.scenario, detector.spec.name, args.frames, rows)
         if args.camera:
@@ -180,6 +187,12 @@ def _run(args) -> int:
         out.with_suffix(".json").write_text(json.dumps(rows, indent=2) + "\n")
         print(text)
         print(f"wrote {out}")
+        if not args.offsets:
+            learned = learn_offsets(rows, args.scenario)
+            saved = args.save_offsets or ROOT / "out" / args.model / "offsets" / f"{args.scenario}.json"
+            learned.save(saved)
+            fixes = ", ".join(f"{c} by {dx:+.2f}, {dy:+.2f} m" for c, (dx, dy) in sorted(learned.steps.items()))
+            print(f"wrote {saved}: " + (f"corrects {fixes}" if fixes else "no camera needs a correction"))
         return 0
 
     if args.cmd == "sweep":

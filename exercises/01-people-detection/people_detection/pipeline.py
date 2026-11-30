@@ -57,6 +57,7 @@ def run(
     placement: Placement = Placement(),
     zones_dir: Path | None = ZONES_DIR,
     ignore: IgnoreZones | None = None,
+    offsets=None,
     log=print,
 ) -> list[ScenarioResult]:
     keys = {s.scene_key for s in scenarios}
@@ -89,7 +90,7 @@ def run(
                     if ignore is not None:
                         boxes, dropped[name] = ignore.split(name, boxes)
                     dets[name] = boxes
-                points = floor_points(dets, cams, frame, placement)
+                points = floor_points(dets, cams, frame, placement, offsets=offsets)
                 people = merge_views(points)
                 counts = series.add(frame_no, people)
                 truth_world = gt.at(frame_no) if gt else None

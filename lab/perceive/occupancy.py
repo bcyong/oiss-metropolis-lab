@@ -76,9 +76,11 @@ def floor_points(
     placement: Placement = Placement(),
     label: str = "person",
     edge: float | None = None,
+    offsets=None,
 ) -> list[tuple[str, float, float, float, bool]]:
     """(camera, x, y, score, cut off) in plan meters for every box of label that lands on the
-    floor area. Cut off means the box touches the frame edge, as cut_off decides."""
+    floor area. Cut off means the box touches the frame edge, as cut_off decides. offsets,
+    a lab.perceive.offsets.FloorOffsets, moves each camera's points by its learned step."""
     out = []
     for cam_name, dets in detections.items():
         people = [d for d in dets if d.label == label]
@@ -87,6 +89,8 @@ def floor_points(
         cam = cameras[cam_name]
         pix = np.array([placement.pixel(d) for d in people])
         plan = frame.to_plan(cam.to_floor(pix, placement.height))
+        if offsets is not None:
+            plan = plan + offsets.get(cam_name)
         inside = frame.contains(plan)
         out.extend(
             (cam_name, float(p[0]), float(p[1]), d.score, cut_off(d, cam.size, edge))

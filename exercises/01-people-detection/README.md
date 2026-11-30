@@ -220,7 +220,11 @@ The count numbers are the ones a store operator cares about: a staffing or queue
    ```
 
    A camera that lines up only after a shift is out of step; one that no shift helps, with a steady
-   step toward the truth, has calibration that doesn't match the floor.
+   step toward the truth, has calibration that doesn't match the floor. `--camera <name>` lists that
+   camera's steps frame by frame. `align` saves each steady step of 0.5 m or more to
+   `out/<model>/offsets/<testcase>.json`; pass that file to `run` or `align` with `--offsets` to
+   correct the camera, and check the correction on another testcase of the same site, since it only
+   holds where the first clip's shoppers stood.
 
 ## What's not checked yet
 

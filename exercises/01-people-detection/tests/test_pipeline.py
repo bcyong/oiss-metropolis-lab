@@ -221,3 +221,25 @@ def test_align_finds_a_camera_running_late(scenario):
     rows = {r["camera"]: r for r in align(scenario, fx.BlobDetector(), frames=30, max_shift=14, log=lambda *_: None)}
     assert rows[late]["bestShift"] == -lag  # its frame 20 shows the store as it was at frame 8
     assert rows[late]["medianMAtBest"] < rows[late]["medianMAt0"]
+
+
+def test_align_learns_a_steady_step_and_the_correction_puts_the_camera_back(scenario, tmp_path):
+    from lab.perceive.offsets import FloorOffsets
+    from people_detection.align import align, learn_offsets
+
+    off, rest = sorted(c.name for c in scenario.cameras)[0], sorted(c.name for c in scenario.cameras)[1:]
+    misplaced = FloorOffsets({off: (1.0, 0.0)})  # as if its recorded pose put everyone 1 m over
+    rows = align(scenario, fx.BlobDetector(), frames=20, max_shift=2, offsets=misplaced, log=lambda *_: None)
+    learned = learn_offsets(rows, fx.CASE)
+    assert set(learned.steps) == {off}
+    dx, dy = learned.steps[off]
+    assert abs(dx + 1.0) < 0.15 and abs(dy) < 0.15
+
+    path = tmp_path / "offsets.json"
+    learned.save(path)
+    back = FloorOffsets.load(path)
+    assert back.steps == learned.steps and back.learned_from == fx.CASE and all(back.get(c) == (0.0, 0.0) for c in rest)
+
+    fixed = FloorOffsets({off: (1.0 + dx, dy)})
+    rows = {r["camera"]: r for r in align(scenario, fx.BlobDetector(), frames=20, max_shift=2, offsets=fixed, log=lambda *_: None)}
+    assert rows[off]["medianMAt0"] < 0.2

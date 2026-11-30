@@ -13,11 +13,13 @@ import numpy as np
 
 from lab.perceive.dataset import Scenario
 from lab.perceive.occupancy import Placement, floor_points
+from lab.perceive.offsets import FloorOffsets
 from lab.perceive.store import FloorFrame
 
 RADIUS = 0.75  # meters, as in the score
 MIN_GAIN = 0.2  # share of points newly within RADIUS for a shift to count
 MIN_GAIN_M = 0.3  # or meters off the median distance
+MIN_STEP = 0.5  # meters: a smaller step is left uncorrected
 
 
 def align(
@@ -27,8 +29,10 @@ def align(
     max_shift: int = 15,
     placement: Placement = Placement(),
     ignore=None,
+    offsets: FloorOffsets | None = None,
     log=print,
 ) -> list[dict]:
+    """offsets, when given, are applied first, to check a correction on another clip."""
     gt = scenario.ground_truth
     if gt is None:
         raise ValueError(f"{scenario.name} has no ground truth to align against")
@@ -42,7 +46,7 @@ def align(
             if ignore is not None:
                 boxes, _ = ignore.split(name, boxes)
             dets[name] = boxes
-        for cam, x, y, *_ in floor_points(dets, cams, floor, placement):
+        for cam, x, y, *_ in floor_points(dets, cams, floor, placement, offsets=offsets):
             seen[cam].append((frame_no, x, y))
     log(f"{scenario.name}: {frames} frames, shifts of up to {max_shift} frames each way")
 
@@ -153,3 +157,22 @@ def steps_markdown(row: dict) -> str:
     ]
     lines += [f"| {p['frame']} | {p['x']} | {p['y']} | {p['dx']:+.2f} | {p['dy']:+.2f} |" for p in row.get("steps", [])]
     return "\n".join(lines) + "\n"
+
+
+def learn_offsets(rows: list[dict], scenario: str) -> FloorOffsets:
+    """A correction for each camera that is in step but off the tracks by a steady step: at
+    least MIN_STEP meters, with a spread under a third of it."""
+    steps = {}
+    for r in rows:
+        if not r.get("points") or r["bestShift"] != 0:
+            continue
+        dx, dy = r["towardTruthM"]
+        size = float(np.hypot(dx, dy))
+        if size >= MIN_STEP and r["spreadM"] < size / 3:
+            steps[r["camera"]] = (dx, dy)
+    return FloorOffsets(
+        steps,
+        learned_from=scenario,
+        note=f"Steady steps toward the ground truth on {scenario}, from python -m people_detection align. "
+        "They hold where that clip's shoppers stood; check them on another clip of the site.",
+    )
