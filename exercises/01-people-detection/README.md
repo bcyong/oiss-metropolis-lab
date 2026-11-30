@@ -212,6 +212,15 @@ The count numbers are the ones a store operator cares about: a staffing or queue
    with `inspect`, then run with `--model peoplenet-transformer` and bench both models. It's a DINO
    detector with a FAN-Small backbone: much slower without TensorRT, and expected to do better on
    crowded and partly hidden shoppers.
+7. **Check each camera is in step and in place.** When one camera's people land off the tracks,
+   `align` scores that camera's own points with its frames shifted up to a second each way:
+
+   ```sh
+   uv run python -m people_detection align 007_site03_sparse_tracks --model peoplenet-transformer --provider coreml
+   ```
+
+   A camera that lines up only after a shift is out of step; one that no shift helps, with a steady
+   step toward the truth, has calibration that doesn't match the floor.
 
 ## What's not checked yet
 

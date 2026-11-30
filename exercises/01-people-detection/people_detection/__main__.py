@@ -7,6 +7,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from .align import align, markdown as align_markdown
 from .bench import bench, frames_for_bench, markdown as bench_markdown
 from lab.detectors.ignore import (
     GROUP_IOU,
@@ -101,6 +102,17 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--data", type=Path, default=DATA)
     b.add_argument("--out", type=Path, default=ROOT / "out" / "reports" / "latency.md")
 
+    a = sub.add_parser("align", help="check each camera is in step and in place: score its own points with its frames shifted")
+    a.add_argument("scenario")
+    a.add_argument("--model", choices=sorted(SPECS), default="peoplenet")
+    a.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
+    a.add_argument("--threshold", type=float)
+    a.add_argument("--frames", type=int, default=45)
+    a.add_argument("--max-shift", type=int, default=15, help="frames to shift each way (15 is one second)")
+    a.add_argument("--data", type=Path, default=DATA)
+    a.add_argument("--ignore", type=Path, help="drop person boxes in this file's ignore zones")
+    a.add_argument("--out", type=Path, help="default out/<model>/reports/align-<scenario>.md")
+
     args = p.parse_args(argv)
     try:
         return _run(args)
@@ -142,6 +154,26 @@ def _run(args) -> int:
                     f"{z} {v['countMAE']}" for z, v in res.score["zones"].items()
                 )
             print(line)
+        return 0
+
+    if args.cmd == "align":
+        scenario = Scenario(args.data, args.scenario)
+        detector = Detector(SPECS[args.model], args.provider, threshold=args.threshold)
+        print(f"{detector.spec.name} on {', '.join(detector.providers)}")
+        rows = align(
+            scenario,
+            detector,
+            frames=args.frames,
+            max_shift=args.max_shift,
+            ignore=IgnoreZones.load(args.ignore) if args.ignore else None,
+        )
+        out = args.out or ROOT / "out" / args.model / "reports" / f"align-{args.scenario}.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        text = align_markdown(args.scenario, detector.spec.name, args.frames, rows)
+        out.write_text(text)
+        out.with_suffix(".json").write_text(json.dumps(rows, indent=2) + "\n")
+        print(text)
+        print(f"wrote {out}")
         return 0
 
     if args.cmd == "sweep":

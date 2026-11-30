@@ -1,0 +1,122 @@
+"""Is each camera in step and in place? Score each camera's own floor points against the
+ground truth with its frames shifted earlier and later.
+
+A camera whose points line up with the tracks only after a shift is out of step with the
+others. One that no shift helps, but whose points sit off the tracks in a steady direction,
+has calibration that doesn't match the floor. Cameras are scored on their own, before any
+merge, so one camera's error can't hide behind another's.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from lab.perceive.dataset import Scenario
+from lab.perceive.occupancy import Placement, floor_points
+from lab.perceive.store import FloorFrame
+
+RADIUS = 0.75  # meters, as in the score
+
+
+def align(
+    scenario: Scenario,
+    detector,
+    frames: int = 45,
+    max_shift: int = 15,
+    placement: Placement = Placement(),
+    ignore=None,
+    log=print,
+) -> list[dict]:
+    gt = scenario.ground_truth
+    if gt is None:
+        raise ValueError(f"{scenario.name} has no ground truth to align against")
+    cams = {c.name: c for c in scenario.cameras}
+    floor = FloorFrame.from_bounds(scenario.floor_bounds)
+    seen: dict[str, list[tuple[int, float, float]]] = {name: [] for name in cams}
+    for frame_no, images in scenario.frames(limit=frames):
+        dets = {}
+        for name, image in images.items():
+            boxes, _ = detector.infer(image)
+            if ignore is not None:
+                boxes, _ = ignore.split(name, boxes)
+            dets[name] = boxes
+        for cam, x, y, *_ in floor_points(dets, cams, floor, placement):
+            seen[cam].append((frame_no, x, y))
+    log(f"{scenario.name}: {frames} frames, shifts of up to {max_shift} frames each way")
+
+    truth: dict[int, np.ndarray] = {}
+
+    def at(f: int) -> np.ndarray:
+        if f not in truth:
+            truth[f] = floor.to_plan(gt.at(f)) if f >= 0 else np.empty((0, 2))
+        return truth[f]
+
+    def nearest(points, shift):
+        out = []
+        for f, x, y in points:
+            t = at(f + shift)
+            if len(t):
+                d = t - [x, y]
+                i = int(np.argmin(np.hypot(d[:, 0], d[:, 1])))
+                out.append(d[i])
+        return np.array(out).reshape(-1, 2)
+
+    rows = []
+    for cam in sorted(seen):
+        pts = seen[cam]
+        if not pts:
+            rows.append({"camera": cam, "points": 0})
+            continue
+        by_shift = {}
+        for s in range(-max_shift, max_shift + 1):
+            d = nearest(pts, s)
+            if len(d):
+                dist = np.hypot(d[:, 0], d[:, 1])
+                by_shift[s] = (float((dist <= RADIUS).mean()), float(np.median(dist)))
+        best = max(by_shift, key=lambda s: (by_shift[s][0], -by_shift[s][1], -abs(s)))
+        off = nearest(pts, 0)
+        rows.append(
+            {
+                "camera": cam,
+                "points": len(pts),
+                "bestShift": best,
+                "bestShiftS": round(best / scenario.fps, 2),
+                "withinAt0": round(by_shift[0][0], 2),
+                "withinAtBest": round(by_shift[best][0], 2),
+                "medianMAt0": round(by_shift[0][1], 2),
+                "medianMAtBest": round(by_shift[best][1], 2),
+                # from the camera's point to the nearest track point, so the point sits the other way
+                "towardTruthM": [round(float(v), 2) for v in np.median(off, axis=0)],
+            }
+        )
+    return rows
+
+
+def markdown(scenario: str, model: str, frames: int, rows: list[dict]) -> str:
+    lines = [
+        f"# {scenario}: is each camera in step and in place? ({model})",
+        "",
+        f"{frames} frames. Each camera's own floor points against the ground truth, with its frames shifted "
+        f"(a shift of +3 compares frame 10 with the truth at frame 13). Within means within {RADIUS} m of a "
+        "tracked shopper. Toward truth is the median step, in meters on the floor plan, from a camera's point "
+        "to the nearest shopper with no shift.",
+        "",
+        "| Camera | Points | Within (no shift) | Median m (no shift) | Best shift | Within (best) | Median m (best) | Toward truth x, y |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for r in rows:
+        if not r["points"]:
+            lines.append(f"| {r['camera']} | 0 | | | | | | |")
+            continue
+        tx, ty = r["towardTruthM"]
+        lines.append(
+            f"| {r['camera']} | {r['points']} | {r['withinAt0']:.0%} | {r['medianMAt0']} | "
+            f"{r['bestShift']:+d} ({r['bestShiftS']:+.2f} s) | {r['withinAtBest']:.0%} | {r['medianMAtBest']} | "
+            f"{tx:+.2f}, {ty:+.2f} |"
+        )
+    lines += [
+        "",
+        "A camera that only lines up after a shift is out of step with the others. One that no shift helps, "
+        "with a steady step toward the truth, has calibration that doesn't match the floor.",
+    ]
+    return "\n".join(lines) + "\n"

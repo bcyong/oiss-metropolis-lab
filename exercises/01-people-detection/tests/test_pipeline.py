@@ -188,3 +188,30 @@ def test_ignore_command_learns_again_from_saved_boxes(scenario, tmp_path, capsys
     assert main([*args, "--zone", "C0000002_v1:10,20,50,90"]) == 0
     assert "zone (10, 20) to (50, 90): drawn by hand" in capsys.readouterr().out
     assert IgnoreZones.load(out).for_camera("C0000002_v1")[0].source == "drawn"
+
+
+def test_align_finds_every_camera_in_step(scenario):
+    from people_detection.align import align, markdown
+
+    rows = align(scenario, fx.BlobDetector(), frames=20, max_shift=4, log=lambda *_: None)
+    assert [r["bestShift"] for r in rows if r["points"]] == [0] * sum(1 for r in rows if r["points"])
+    assert all(r["withinAt0"] > 0.8 for r in rows if r["points"])
+    assert "| Camera | Points |" in markdown(fx.CASE, "Blob finder", 20, rows)
+
+
+def test_align_finds_a_camera_running_late(scenario):
+    from people_detection.align import align
+
+    late, lag = sorted(c.name for c in scenario.cameras)[0], 3
+    frames = scenario.frames
+
+    def delayed(**kw):
+        held = []
+        for f, images in frames(**kw):
+            held.append(images[late])
+            yield f, {**images, late: held[max(0, len(held) - 1 - lag)]}
+
+    object.__setattr__(scenario, "frames", delayed)
+    rows = {r["camera"]: r for r in align(scenario, fx.BlobDetector(), frames=20, max_shift=6, log=lambda *_: None)}
+    assert rows[late]["bestShift"] == -lag  # its frame 10 shows the store as it was at frame 7
+    assert rows[late]["medianMAtBest"] < rows[late]["medianMAt0"]
