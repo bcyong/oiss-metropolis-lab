@@ -330,7 +330,7 @@ def _evaluate(
         m.ir_version = model.ir_version
         try:
             sess = ort.InferenceSession(
-                m.SerializeToString(), providers=["CPUExecutionProvider"]
+                m.SerializeToString(), _quiet(), providers=["CPUExecutionProvider"]
             )
             break
         except Exception as e:  # a type mismatch on the output: try the next type
@@ -387,10 +387,35 @@ def _rewrite(model, plugins, shapes, rank: int | None):
     del g.node[:]
     g.node.extend(rebuilt)
     g.initializer.extend(inits)
+    # Drop what only the plugin nodes used (their level start indices, for one), so ONNX
+    # Runtime doesn't warn about each unused constant.
+    needed = _names_used(g) | {o.name for o in g.output} | {i.name for i in g.input}
+    keep = [i for i in g.initializer if i.name in needed]
+    del g.initializer[:]
+    g.initializer.extend(keep)
     kept = [o for o in model.opset_import if o.domain != "nvidia"]
     del model.opset_import[:]
     model.opset_import.extend(kept)
     return model, levels, used
+
+
+def _names_used(graph) -> set[str]:
+    """Every tensor name a node reads, inside If and Loop bodies too."""
+    names = set()
+    for n in graph.node:
+        names.update(n.input)
+        for a in n.attribute:
+            for sub in [a.g, *a.graphs] if a.HasField("g") or a.graphs else []:
+                names |= _names_used(sub)
+    return names
+
+
+def _quiet():
+    import onnxruntime as ort
+
+    opts = ort.SessionOptions()
+    opts.log_severity_level = 3  # errors only
+    return opts
 
 
 def _runs(model, input_shape) -> str | None:
@@ -399,7 +424,7 @@ def _runs(model, input_shape) -> str | None:
 
     try:
         sess = ort.InferenceSession(
-            model.SerializeToString(), providers=["CPUExecutionProvider"]
+            model.SerializeToString(), _quiet(), providers=["CPUExecutionProvider"]
         )
         first, *rest = sess.get_inputs()
         feeds = {first.name: np.zeros(input_shape, np.float32)}

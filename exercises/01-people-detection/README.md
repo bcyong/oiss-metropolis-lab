@@ -225,12 +225,12 @@ The code was built and tested without the dataset or the model, on a made-up two
   `C0001053_v5` not finding the shopper each has in view. Ignore zones for the lamp and the blur
   raised F1 to 0.595, but the count MAE rose from 0.333 to 0.617: the false boxes had been making up
   for missed shoppers in the count. Those three cameras' misses are what's left.
-- **The transformer's input:** ImageNet normalization is assumed, and its labels come from the file in its
-  download. TAO numbers classes from 1, so when the model returns one more class than the labels file
-  lists, class 0 is taken as unused background. Check `inspect` before a run. The portable rewrite
-  of its attention layers matches a step-by-step reference on small made-up inputs, and at the real
-  model's sizes takes about 0.4 s per encoder layer on four CPU cores; whether its output matches
-  TensorRT's on the real model is for the first run to show.
+- **The transformer's input:** ImageNet normalization is assumed. Its download has no labels file, and
+  it returns four classes: TAO numbers classes from 1, so class 0 is taken as unused and the rest as
+  PeopleNet's person, bag and face. The portable rewrite of its attention layers matches a
+  step-by-step reference on small made-up inputs and runs on a Mac; whether its boxes match
+  TensorRT's on the real model is for the first run to show. Core ML takes only part of the
+  rewritten graph, in hundreds of pieces, so the CPU provider may well be faster.
 - **Core ML:** whether Core ML takes every layer of the model, or hands some back to the CPU. The
   bench shows which provider actually ran.
 - **The OISS demo:** the store day uses the demo's day-folder layout, but the demo only opens its own

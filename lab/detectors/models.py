@@ -71,7 +71,9 @@ SPECS = {
         ngc="nvidia/tao/peoplenet_transformer_v2",
         preprocess=Preprocess(mean=IMAGENET_MEAN, std=IMAGENET_STD),
         kind="queries",
-        default_labels=None,
+        # Its download has no labels file. PeopleNet Transformer finds PeopleNet's classes,
+        # and TAO numbers them from 1 (class 0 unused), so the model has four outputs.
+        default_labels=PEOPLENET_LABELS,
     ),
 }
 
@@ -80,10 +82,14 @@ def find_onnx(spec: ModelSpec, folder: Path | None = None) -> Path:
     folder = folder or spec.folder
     found = sorted(folder.rglob("*.onnx")) if folder.exists() else []
     if not found:
-        raise FileNotFoundError(f"no .onnx under {folder}. Run: uv run python -m lab.detectors.fetch {spec.key}")
+        raise FileNotFoundError(
+            f"no .onnx under {folder}. Run: uv run python -m lab.detectors.fetch {spec.key}"
+        )
     # A portable rewrite (see portable.py) runs where the original's TensorRT layers can't;
     # the transformer ships op12 and op17 exports, and ONNX Runtime takes the newer one.
-    found.sort(key=lambda p: (not p.name.endswith(SUFFIX), "op17" not in p.name, p.name))
+    found.sort(
+        key=lambda p: (not p.name.endswith(SUFFIX), "op17" not in p.name, p.name)
+    )
     return found[0]
 
 
@@ -91,8 +97,13 @@ def open_session(spec: ModelSpec, onnx_path: Path, opts=None, providers=None):
     """An ONNX Runtime session, or a clear next step when the file has TensorRT-only layers."""
     import onnxruntime as ort
 
+    if opts is None:
+        opts = ort.SessionOptions()
+    opts.log_severity_level = 3  # errors only: ONNX Runtime warns about every partition it can't hand to Core ML
     try:
-        return ort.InferenceSession(str(onnx_path), opts, providers=providers or ["CPUExecutionProvider"])
+        return ort.InferenceSession(
+            str(onnx_path), opts, providers=providers or ["CPUExecutionProvider"]
+        )
     except Exception as e:  # ONNX Runtime raises its own error types
         if "_TRT" not in str(e):
             raise
@@ -104,7 +115,9 @@ def open_session(spec: ModelSpec, onnx_path: Path, opts=None, providers=None):
 
 def read_labels(spec: ModelSpec, onnx_path: Path) -> tuple[str, ...]:
     for f in sorted(onnx_path.parent.glob("*labels*.txt")):
-        names = tuple(line.strip().lower() for line in f.read_text().splitlines() if line.strip())
+        names = tuple(
+            line.strip().lower() for line in f.read_text().splitlines() if line.strip()
+        )
         if names:
             return names
     if spec.default_labels is None:
@@ -136,14 +149,18 @@ class Detector:
             onnx_path = onnx_path or find_onnx(spec)
             opts = ort.SessionOptions()
             opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-            wanted = [p for p in PROVIDERS[provider] if p in ort.get_available_providers()]
+            wanted = [
+                p for p in PROVIDERS[provider] if p in ort.get_available_providers()
+            ]
             session = open_session(spec, onnx_path, opts, wanted)
             labels = labels or read_labels(spec, onnx_path)
         self.session = session
         self.labels = tuple(labels or spec.default_labels or ())
         self.input = session.get_inputs()[0].name
         self.outputs = [o.name for o in session.get_outputs()]
-        self.decode: Callable[[list[np.ndarray], tuple[int, int]], list[Detection]] = self._decoder()
+        self.decode: Callable[[list[np.ndarray], tuple[int, int]], list[Detection]] = (
+            self._decoder()
+        )
 
     @property
     def providers(self) -> list[str]:
@@ -153,15 +170,22 @@ class Detector:
         shapes = {o.name: o.shape for o in self.session.get_outputs()}
         n = len(self.labels)
         if self.spec.kind == "grid":
-            dec = GridDecoder(labels=self.labels, input_size=(self.spec.preprocess.width, self.spec.preprocess.height))
+            dec = GridDecoder(
+                labels=self.labels,
+                input_size=(self.spec.preprocess.width, self.spec.preprocess.height),
+            )
             if self.threshold is not None:
-                dec = replace(dec, thresholds={**dec.thresholds, "person": self.threshold})
+                dec = replace(
+                    dec, thresholds={**dec.thresholds, "person": self.threshold}
+                )
 
             def channels(shape):
                 return [s for s in shape if isinstance(s, int)]
 
             cov = next((k for k in shapes if "cov" in k.lower()), None) or next(
-                k for k, s in shapes.items() if n in channels(s) and 4 * n not in channels(s)
+                k
+                for k, s in shapes.items()
+                if n in channels(s) and 4 * n not in channels(s)
             )
             bbox = next(k for k in shapes if k != cov)
             i_cov, i_bbox = self.outputs.index(cov), self.outputs.index(bbox)
@@ -201,5 +225,7 @@ def describe(spec: ModelSpec, onnx_path: Path | None = None) -> str:
         lines.append(f"  labels: {', '.join(read_labels(spec, onnx_path))}")
     except FileNotFoundError as e:
         lines.append(f"  labels: {e}")
-    lines.append(f"  providers on this machine: {', '.join(ort.get_available_providers())}")
+    lines.append(
+        f"  providers on this machine: {', '.join(ort.get_available_providers())}"
+    )
     return "\n".join(lines)
