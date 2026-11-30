@@ -1,10 +1,11 @@
-"""Exercise 1 end to end: Perceive frames -> PeopleNet -> floor points -> ZoneMetric.
+"""Exercise 1 end to end: Perceive frames -> person detector -> floor points -> ZoneMetric.
 
     frames (every camera in step)
       -> left sensor, 960x544 RGB tensor
-      -> PeopleNet on ONNX Runtime, decoded and NMS'd into boxes
+      -> PeopleNet Transformer v2 or PeopleNet on ONNX Runtime, decoded into person boxes
       -> boxes in a camera's ignore zones dropped (a lamp, a privacy blur), if given
       -> person boxes cast to floor points through each camera's calibration
+      -> points moved by a camera's learned correction, if given
       -> points merged across overlapping cameras
       -> people per zone per frame
       -> ZoneMetric per zone per 1-minute window, written as an OISS store day

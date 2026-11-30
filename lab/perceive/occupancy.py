@@ -6,12 +6,12 @@ at torso height (0.9 m) rather than the bottom edge on the floor, which a steep 
 near the person's head. Cameras overlap, so points from different cameras that land
 within a person's width of each other are merged into one person before counting.
 
-A box cut off by the frame edge holds only part of a person, so its center isn't theirs,
-and the edge is also where a lens calibration is least sure. On the Perceive site03 clip
-one camera saw a shopper half out of frame every frame and placed them 0.9 m from where
-the other cameras did, which counted them twice. So a cut-off box goes last: it joins the
-nearest person within 1.5 m, without moving them, and counts as a person of its own only
-when no other camera has anyone near.
+A box cut off by the frame edge (within 1% of the width or height) holds only part of a
+person, so its center isn't theirs, and the edge is also where a lens calibration is least
+sure. Placed like a whole box, it can land far enough from the other cameras' point for the
+same shopper to be counted twice. So a cut-off box goes last: it joins the nearest person
+within 1.5 m, without moving them, and counts as a person of its own only when no other
+camera has anyone near.
 
 ZoneMetric then carries, per zone and 1-minute window, the mean and peak number of
 people in the zone over the window's frames, and the mean detection score of the people
