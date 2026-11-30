@@ -10,6 +10,9 @@
 - `ignore`: `IgnoreZones`, spots in a camera's view where the detector keeps finding a person
   who isn't there (a lamp, a privacy blur), learned from boxes that stay put through a whole
   clip. `zones.split(camera, boxes)` drops the person boxes that match one.
+- `portable`: rewrites a TAO export's TensorRT-only deformable attention layers into standard
+  ONNX ops, so PeopleNet Transformer v2 runs in ONNX Runtime on a Mac:
+  `uv run --with onnx python -m lab.detectors portable peoplenet-transformer`.
 - `fetch`: `uv run python -m lab.detectors.fetch [model ...]` downloads models to models/.
 - `uv run python -m lab.detectors inspect <model>` prints a model's tensors and labels.
 """

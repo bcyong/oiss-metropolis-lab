@@ -13,15 +13,16 @@ class order; PeopleNet's own labels.txt lists person, bag, face.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Callable
 
 import numpy as np
 
 from .boxes import Detection
 from .peoplenet import LABELS as PEOPLENET_LABELS
 from .peoplenet import GridDecoder
+from .portable import SUFFIX
 from .preprocess import IMAGENET_MEAN, IMAGENET_STD, Preprocess, to_tensor
 from .transformer import QueryDecoder
 
@@ -80,9 +81,25 @@ def find_onnx(spec: ModelSpec, folder: Path | None = None) -> Path:
     found = sorted(folder.rglob("*.onnx")) if folder.exists() else []
     if not found:
         raise FileNotFoundError(f"no .onnx under {folder}. Run: uv run python -m lab.detectors.fetch {spec.key}")
-    # The transformer ships op12 and op17 exports; ONNX Runtime takes the newer one.
-    found.sort(key=lambda p: ("op17" not in p.name, p.name))
+    # A portable rewrite (see portable.py) runs where the original's TensorRT layers can't;
+    # the transformer ships op12 and op17 exports, and ONNX Runtime takes the newer one.
+    found.sort(key=lambda p: (not p.name.endswith(SUFFIX), "op17" not in p.name, p.name))
     return found[0]
+
+
+def open_session(spec: ModelSpec, onnx_path: Path, opts=None, providers=None):
+    """An ONNX Runtime session, or a clear next step when the file has TensorRT-only layers."""
+    import onnxruntime as ort
+
+    try:
+        return ort.InferenceSession(str(onnx_path), opts, providers=providers or ["CPUExecutionProvider"])
+    except Exception as e:  # ONNX Runtime raises its own error types
+        if "_TRT" not in str(e):
+            raise
+        raise RuntimeError(
+            f"{onnx_path.name} uses TensorRT-only layers, which ONNX Runtime can't run. Rewrite them into "
+            f"standard ONNX once with: uv run --with onnx python -m lab.detectors portable {spec.key}"
+        ) from None
 
 
 def read_labels(spec: ModelSpec, onnx_path: Path) -> tuple[str, ...]:
@@ -120,7 +137,7 @@ class Detector:
             opts = ort.SessionOptions()
             opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
             wanted = [p for p in PROVIDERS[provider] if p in ort.get_available_providers()]
-            session = ort.InferenceSession(str(onnx_path), opts, providers=wanted)
+            session = open_session(spec, onnx_path, opts, wanted)
             labels = labels or read_labels(spec, onnx_path)
         self.session = session
         self.labels = tuple(labels or spec.default_labels or ())
@@ -175,7 +192,7 @@ def describe(spec: ModelSpec, onnx_path: Path | None = None) -> str:
     import onnxruntime as ort
 
     onnx_path = onnx_path or find_onnx(spec)
-    sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+    sess = open_session(spec, onnx_path)
     lines = [f"{spec.name} {spec.version}", f"  file: {onnx_path}"]
     for kind, items in (("input", sess.get_inputs()), ("output", sess.get_outputs())):
         for t in items:

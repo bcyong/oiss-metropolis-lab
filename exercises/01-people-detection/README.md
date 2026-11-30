@@ -200,8 +200,16 @@ The count numbers are the ones a store operator cares about: a staffing or queue
    `zones/site03_scene03.zones.json` in this folder to count by aisle or by the entrance instead;
    [zones/README.md](zones/README.md) has the format. Exercise 2 builds on this.
 6. **Try PeopleNet Transformer v2.** Fetch it with `uv run python -m lab.detectors.fetch peoplenet-transformer`
-   (about 200 MB), check its labels with `inspect`, then run with `--model peoplenet-transformer` and bench
-   both models. It's a DINO detector with a FAN-Small backbone: slower, and expected to do better on
+   (about 200 MB). TAO exports it for DeepStream, so its deformable attention layers are a TensorRT
+   plugin that ONNX Runtime can't run; rewrite them once into standard ONNX ops:
+
+   ```sh
+   uv run --with onnx python -m lab.detectors portable peoplenet-transformer
+   ```
+
+   That saves `<name>.portable.onnx` beside the original, which the lab then loads. Check its labels
+   with `inspect`, then run with `--model peoplenet-transformer` and bench both models. It's a DINO
+   detector with a FAN-Small backbone: much slower without TensorRT, and expected to do better on
    crowded and partly hidden shoppers.
 
 ## What's not checked yet
@@ -219,7 +227,10 @@ The code was built and tested without the dataset or the model, on a made-up two
   for missed shoppers in the count. Those three cameras' misses are what's left.
 - **The transformer's input:** ImageNet normalization is assumed, and its labels come from the file in its
   download. TAO numbers classes from 1, so when the model returns one more class than the labels file
-  lists, class 0 is taken as unused background. Check `inspect` before a run.
+  lists, class 0 is taken as unused background. Check `inspect` before a run. The portable rewrite
+  of its attention layers matches a step-by-step reference on small made-up inputs, and at the real
+  model's sizes takes about 0.4 s per encoder layer on four CPU cores; whether its output matches
+  TensorRT's on the real model is for the first run to show.
 - **Core ML:** whether Core ML takes every layer of the model, or hands some back to the CPU. The
   bench shows which provider actually ran.
 - **The OISS demo:** the store day uses the demo's day-folder layout, but the demo only opens its own

@@ -21,6 +21,6 @@ jobs:
       - name: Install
         run: uv sync --locked
       - name: Tests
-        run: uv run pytest
+        run: uv run --with onnx pytest  # onnx edits graphs; only the portable rewrite needs it
       - name: Fixtures are valid OISS
         run: uv run oiss-validate fixtures/*/*/store-layout.json fixtures/*/*/*.jsonl
