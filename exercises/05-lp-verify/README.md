@@ -33,7 +33,7 @@ Every record goes into one OISS store day, `lab-lp` on 2026-11-24, at privacy cl
 - Privacy by construction: faces are blurred before any frame is stored or sent to a hosted model,
   the summary never describes a person, and an Incident is a signal, not an accusation
   (`lp_verify/redact.py`, `lp_verify/faces.py`, `lp_verify/store.py`).
-- Where OISS v0.1 runs out: there is no field for the trigger or the model's reasoning, so they go
+- Where OISS v0.2 runs out: there is no field for the trigger or the model's reasoning, so they go
   to `alerts.jsonl` beside the store day. That's a v0.2 proposal once you've felt the need.
 
 ## What's in this folder

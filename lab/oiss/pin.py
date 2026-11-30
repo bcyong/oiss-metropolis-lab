@@ -4,7 +4,7 @@ OISS_REF must match the commit checked out at vendor/oiss; a test checks that. W
 move the submodule, update OISS_REF in the same commit.
 """
 
-OISS_VERSION = "0.1"
-OISS_REF = "be195b16dbca6b7f62591584b7ade99a4bdd9ac3"
+OISS_VERSION = "0.2"
+OISS_REF = "3fd1ba556b13312d203be4e9b75bc4f8e845d9d9"  # tag v0.2
 OISS_REPO = "https://github.com/bcyong/oiss"
 SCHEMA_BASE = f"https://raw.githubusercontent.com/bcyong/oiss/{OISS_REF}/schemas/v{OISS_VERSION}"

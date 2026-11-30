@@ -4,9 +4,9 @@
         yes -> Evidence (the blurred clip) + Incident (status open) in the lab-lp store day
         no  -> review log only, outside OISS
 
-Each candidate also gets a line in alerts.jsonl with what OISS v0.1 has no field for: the
+Each candidate also gets a line in alerts.jsonl with what OISS v0.2 has no field for: the
 trigger, the model's reason and the point it marked. That is the spec gap this exercise is
-meant to make you feel; the Incident's summary is the only place for it in v0.1.
+meant to make you feel; the Incident's summary is the only place for it in v0.2.
 """
 
 from __future__ import annotations
