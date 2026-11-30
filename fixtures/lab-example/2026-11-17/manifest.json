@@ -4,8 +4,8 @@
   "files": {
     "store-layout.json": {
       "records": 1,
-      "bytes": 1517,
-      "sha256": "d52548c60e96e939ec33c990d2c029389af468f23cf02e47ac1df91f163f358b"
+      "bytes": 1481,
+      "sha256": "3e00b6d8d5a555cf18d94d1a5bfd81676e72b2ac3bb2a9ff5fae36c0ad654fa9"
     },
     "shelf-observations.jsonl": {
       "records": 0,
@@ -14,8 +14,8 @@
     },
     "zone-metrics.jsonl": {
       "records": 4,
-      "bytes": 2960,
-      "sha256": "8fd932f9f11b1c3977b082c2e6fc08590383e9a01ec017ea6c2c5effc4727d4a"
+      "bytes": 2816,
+      "sha256": "6ae1c084686e077138e4a02f32d820c6aea39bba52bc3c34180b1c10dc5825b7"
     },
     "shopper-paths.jsonl": {
       "records": 0,

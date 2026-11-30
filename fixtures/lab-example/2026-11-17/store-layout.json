@@ -5,9 +5,9 @@
   "type": "oiss.StoreLayout",
   "time": "2026-11-17T06:00:00-08:00",
   "subject": "lab-example",
-  "dataschema": "https://raw.githubusercontent.com/bcyong/oiss/3fd1ba556b13312d203be4e9b75bc4f8e845d9d9/schemas/v0.1/store-layout.schema.json",
+  "dataschema": "https://raw.githubusercontent.com/bcyong/oiss/v0.2/schemas/v0.2/store-layout.schema.json",
   "datacontenttype": "application/json",
-  "oissversion": "0.1",
+  "oissversion": "0.2",
   "oissstore": "lab-example",
   "oissprivacy": "operational",
   "data": {
