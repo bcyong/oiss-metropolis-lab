@@ -218,7 +218,8 @@ The code was built and tested without the dataset or the model, on a made-up two
   raised F1 to 0.595, but the count MAE rose from 0.333 to 0.617: the false boxes had been making up
   for missed shoppers in the count. Those three cameras' misses are what's left.
 - **The transformer's input:** ImageNet normalization is assumed, and its labels come from the file in its
-  download. Its model card lists more output classes than labels, so check `inspect` before a run.
+  download. TAO numbers classes from 1, so when the model returns one more class than the labels file
+  lists, class 0 is taken as unused background. Check `inspect` before a run.
 - **Core ML:** whether Core ML takes every layer of the model, or hands some back to the CPU. The
   bench shows which provider actually ran.
 - **The OISS demo:** the store day uses the demo's day-folder layout, but the demo only opens its own

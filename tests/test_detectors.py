@@ -122,3 +122,12 @@ def test_detector_threshold_replaces_the_person_cut_off():
     n_loose = sum(d.label == "person" for d in loose.infer(image)[0])
     n_strict = sum(d.label == "person" for d in strict.infer(image)[0])
     assert n_loose >= 1 and n_strict == 0
+
+
+def test_query_decoder_takes_an_extra_first_class_as_taos_unused_background():
+    logits = np.full((1, 2, 4), -9.0, np.float32)
+    logits[0, 0, 1] = 3.0  # class 1, the first label
+    logits[0, 1, 0] = 3.0  # class 0, unused in TAO, so never a box
+    boxes = np.array([[[0.5, 0.5, 0.2, 0.4], [0.5, 0.5, 0.2, 0.4]]], np.float32)
+    found = QueryDecoder(labels=("person", "bag", "face")).decode(logits, boxes, (100, 100))
+    assert [d.label for d in found] == ["person"]
