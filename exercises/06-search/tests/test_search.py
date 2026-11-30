@@ -263,3 +263,32 @@ def test_agent_calls_tools_over_stdio_and_checks_citations(built, monkeypatch):
     assert {t["function"]["name"] for t in turns[0]["tools"]} == {"describe_index", "records_at", "search_video"}
     assert answer.cited[0].startswith("ev-lab-lp-clip-001") and answer.unknown == ["ev-made-up"]
     assert "<think>" not in answer.text
+
+
+def test_peoplenet_wraps_the_shared_detector(monkeypatch):
+    """The CLI's --model picks a lab.detectors spec; person and face boxes are kept, bags dropped,
+    and boxes at the frame edge are kept too, since each one is someone to blur."""
+    import lab.detectors.models as models
+    from lab.detectors.boxes import Detection
+
+    from video_search.people import PeopleNet
+
+    made = {}
+
+    class FakeDetector:
+        def __init__(self, spec, provider):
+            made["spec"], made["provider"] = spec, provider
+
+        def infer(self, frame):
+            return [
+                Detection("person", 0.9, 0, 10, 40, 90),  # touches the left edge
+                Detection("face", 0.8, 50, 10, 60, 20),
+                Detection("bag", 0.7, 70, 50, 80, 60),
+            ], 1.0
+
+    monkeypatch.setattr(models, "Detector", FakeDetector)
+    det = PeopleNet("peoplenet-transformer", "coreml")
+    assert made["spec"].key == "peoplenet-transformer" and made["provider"] == "coreml"
+    assert det.name == "PeopleNet Transformer v2"
+    boxes = det.detect(np.zeros((100, 100, 3), np.uint8))
+    assert [b.label for b in boxes] == ["person", "face"]

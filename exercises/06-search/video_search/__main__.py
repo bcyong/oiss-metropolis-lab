@@ -1,8 +1,8 @@
 """Exercise 6 from the command line.
 
-    uv run python -m video_search index smartspaces --scene scene_072 --cameras camera_0650 camera_0651
-    uv run python -m video_search index intel
-    uv run python -m video_search index records out/peoplenet      # add exercise 1-5 store days
+    uv run python -m video_search index smartspaces --scene scene_072 --cameras camera_0650 camera_0651 --model peoplenet-transformer --provider coreml
+    uv run python -m video_search index intel --model peoplenet-transformer --provider coreml
+    uv run python -m video_search index records out/peoplenet-transformer      # add exercise 1-5 store days
     uv run python -m video_search search "a shopper puts an item back on the shelf"
     uv run python -m video_search ask "When was the most crowded minute?"
     uv run python -m video_search score
@@ -22,12 +22,12 @@ OUT = ROOT / "out" / "search"
 INDEX = OUT / "index.sqlite"
 
 
-def _detector(name: str, provider: str):
-    if name == "none":
+def _detector(model: str, provider: str):
+    if model == "none":
         return None
     from .people import PeopleNet
 
-    return PeopleNet(provider)
+    return PeopleNet(model, provider)
 
 
 def _captioner(name: str):
@@ -60,15 +60,15 @@ def cmd_index(a) -> int:
         clips = smartspaces_clips(a.scene, a.cameras)
     else:
         clips = intel_clips(limit=a.limit)
-        if a.detector == "none":
-            raise SystemExit("The Intel clips show real, unblurred people, so they need --detector peoplenet.")
+        if a.model == "none":
+            raise SystemExit("The Intel clips show real, unblurred people, so they need a detector: --model peoplenet-transformer or peoplenet.")
     index.set_embedder(_embedder(a.embedder))
     print(f"{len(clips)} clips from {a.source}; {a.seconds:g} s chunks; captions by {a.captioner}; embeddings by {index.embedder.name}")
     build(
         clips,
         a.out,
         index,
-        _detector(a.detector, a.provider),
+        _detector(a.model, a.provider),
         _captioner(a.captioner),
         seconds=a.seconds,
         keyframes=a.keyframes,
@@ -158,8 +158,13 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--keyframes", type=int, default=4, help="frames sent to the VLM per chunk (default 4)")
     i.add_argument("--captioner", choices=["nvidia", "none"], default="nvidia")
     i.add_argument("--embedder", choices=["nvidia", "hashing"], default="nvidia")
-    i.add_argument("--detector", choices=["peoplenet", "none"], default="peoplenet")
-    i.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu", help="ONNX Runtime provider for PeopleNet")
+    i.add_argument(
+        "--model",
+        choices=["peoplenet", "peoplenet-transformer", "none"],
+        default="peoplenet",
+        help="people detector from lab.detectors, as in exercise 1 (none only for rendered footage)",
+    )
+    i.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu", help="ONNX Runtime provider for the detector")
     i.add_argument("--out", type=Path, default=OUT)
     i.add_argument("--no-h264", action="store_true", help="keep OpenCV's mp4v clips instead of re-encoding with ffmpeg")
     i.set_defaults(fn=cmd_index)

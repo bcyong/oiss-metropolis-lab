@@ -8,8 +8,8 @@ the search behind an MCP server so any agent can use it.
 ```text
 store video (NVIDIA PhysicalAI-SmartSpaces retail scene; Intel Video Summarization for Retail clips)
   -> 60 s chunks
-  -> every person blurred with NVIDIA PeopleNet where the people are real (the Intel clips)
-  -> people counted per chunk with PeopleNet: peak and mean (the CV metadata)
+  -> every person blurred with NVIDIA PeopleNet Transformer v2 where the people are real (the Intel clips)
+  -> people counted per chunk with the same detector: peak and mean (the CV metadata)
   -> a caption per chunk from a hosted NVIDIA VLM, about store conditions, never appearance
   -> an embedding per caption (NVIDIA NeMo Retriever, hosted) in SQLite
   -> each chunk written as an OISS Evidence record (restricted, 90-day retention)
@@ -20,7 +20,7 @@ store video (NVIDIA PhysicalAI-SmartSpaces retail scene; Intel Video Summarizati
 | VSS piece | Here |
 |---|---|
 | Stream chunking | `video_search/chunks.py`, fixed 60 s chunks |
-| CV metadata (DeepStream with a detector) | PeopleNet person counts per chunk, from the lab's shared `lab.detectors` |
+| CV metadata (DeepStream with a detector) | PeopleNet Transformer v2 person counts per chunk, from the lab's shared `lab.detectors` |
 | Dense captioning (VLM) | `video_search/caption.py`, Nemotron 3 Nano Omni on build.nvidia.com |
 | Embeddings and vector store (NeMo Retriever, Milvus) | `video_search/embed.py` and `video_search/index.py`, NV-EmbedQA and SQLite |
 | Search and Q&A agent | `video_search/server.py` (MCP) and `video_search/agent.py` (Nemotron) |
@@ -59,13 +59,15 @@ Neither dataset has wall-clock times, so the lab puts both on its lab day, 2026-
 
 ## Setup on your Mac
 
-This exercise runs PeopleNet with the lab's shared `lab.detectors`, which comes with exercise 1. It
-imports nothing from another exercise's folder, but it needs exercise 1 merged into main and main
-merged into this branch. Then, from the repo root:
+The detector comes from the lab's shared `lab.detectors`, the same code exercise 1 uses; this
+exercise imports nothing from another exercise's folder. Use PeopleNet Transformer v2 on Core ML,
+the setting exercise 1 found most accurate. Its download needs a one-time rewrite into standard
+ONNX operators before Core ML can run it. From the repo root:
 
 ```sh
 uv sync
-uv run python -m lab.detectors.fetch peoplenet
+uv run python -m lab.detectors.fetch peoplenet-transformer
+uv run --with onnx python -m lab.detectors portable peoplenet-transformer
 uv run python exercises/06-search/fetch/smartspaces.py --list
 uv run python exercises/06-search/fetch/smartspaces.py --scene scene_072 --cameras 2
 uv run python exercises/06-search/fetch/intel_retail.py
@@ -89,22 +91,22 @@ export NVIDIA_API_KEY=nvapi-...
 Index the Intel clips first: they are short, and they have known answers.
 
 ```sh
-uv run python -m video_search index intel --provider coreml
+uv run python -m video_search index intel --model peoplenet-transformer --provider coreml
 uv run python -m video_search score
 ```
 
 Then the SmartSpaces cameras, five minutes each to start, then in full:
 
 ```sh
-uv run python -m video_search index smartspaces --scene scene_072 --provider coreml --minutes 5
-uv run python -m video_search index smartspaces --scene scene_072 --provider coreml
+uv run python -m video_search index smartspaces --scene scene_072 --model peoplenet-transformer --provider coreml --minutes 5
+uv run python -m video_search index smartspaces --scene scene_072 --model peoplenet-transformer --provider coreml
 ```
 
 Add any other exercise's store days, so the agent can cite their records too (exercise 1's
 ZoneMetrics, for example):
 
 ```sh
-uv run python -m video_search index records out/peoplenet
+uv run python -m video_search index records out/peoplenet-transformer
 ```
 
 Search from the terminal, then ask the agent:
@@ -159,6 +161,9 @@ The role is fixed when the server starts, as it would be by whoever runs the age
 
 ## Options worth trying
 
+- `--model peoplenet`: the original PeopleNet, which is also the default when `--model` is left out.
+  It's faster and needs no rewrite, but exercise 1 found it misses more people, and here a missed
+  person is one left unblurred.
 - `--seconds 30`: shorter chunks find moments more precisely and cost twice the captions.
 - `--keyframes 8`: more frames per caption. It's slower, and some hosted models cap images per request.
 - `NVIDIA_VISION_MODEL=nvidia/cosmos-reason2-8b`: VSS's own captioner, if NVIDIA serves it to your
