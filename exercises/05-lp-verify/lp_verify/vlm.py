@@ -30,6 +30,8 @@ from typing import Callable
 import cv2
 import numpy as np
 
+from lab.net import urlopen  # certifi's root certificates, so uv's Python on a Mac can verify HTTPS
+
 URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 DEFAULT_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
 MODEL_NAMES = {
@@ -114,7 +116,7 @@ def http_transport(body: dict, key: str, retries: int = 4) -> dict:
             headers={"authorization": f"Bearer {key}", "content-type": "application/json", "accept": "application/json"},
         )
         try:
-            with urllib.request.urlopen(req, timeout=90) as r:
+            with urlopen(req, timeout=90) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
             if e.code in (429, 500, 502, 503, 504) and attempt < retries:

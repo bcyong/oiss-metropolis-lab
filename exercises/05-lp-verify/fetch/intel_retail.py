@@ -21,6 +21,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from lab.net import urlopen  # certifi's root certificates, so uv's Python on a Mac can verify HTTPS
+
 ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
 DEST = ROOT / "data" / "intel-retail"
 URL = "https://huggingface.co/datasets/Intel/Video_Summarization_For_Retail/resolve/main/VideoSumForRetailData.zip"
@@ -50,7 +52,7 @@ def main() -> int:
         req = urllib.request.Request(URL)
         if os.environ.get("HF_TOKEN"):
             req.add_header("authorization", f"Bearer {os.environ['HF_TOKEN']}")
-        with urllib.request.urlopen(req) as r, open(archive.with_suffix(".part"), "wb") as f:
+        with urlopen(req) as r, open(archive.with_suffix(".part"), "wb") as f:
             shutil.copyfileobj(r, f)
         archive.with_suffix(".part").rename(archive)
     with zipfile.ZipFile(archive) as zf:

@@ -48,3 +48,19 @@ def test_checker_caches_and_replays(tmp_path):
     assert vlm.Checker(tmp_path, mode="replay", transport=transport).ask("other question", frames) is None
     assert vlm.Checker(tmp_path, mode="off", transport=transport).ask("q", frames) is None
     assert vlm.Checker(tmp_path, model="x/y", mode="live", transport=transport).name == "x/y"
+
+
+def test_live_calls_go_through_lab_net(monkeypatch):
+    """The VLM call verifies HTTPS with certifi via lab.net, so it works with uv's Python on a Mac."""
+    import io
+    import json as _json
+
+    seen = {}
+
+    def fake_urlopen(req, timeout=60):
+        seen["url"], seen["timeout"] = req.full_url, timeout
+        return io.BytesIO(_json.dumps({"choices": [{"message": {"content": "{}"}}]}).encode())
+
+    monkeypatch.setattr(vlm, "urlopen", fake_urlopen)
+    out = vlm.http_transport({"model": "m", "messages": []}, "nvapi-test")
+    assert seen["url"] == vlm.URL and out["choices"][0]["message"]["content"] == "{}"

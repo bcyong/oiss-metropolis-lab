@@ -28,6 +28,8 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
+from lab.net import urlopen  # certifi's root certificates, so uv's Python on a Mac can verify HTTPS
+
 ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
 sys.path.insert(0, str(ROOT / "exercises" / "05-lp-verify"))  # for lp_verify
 
@@ -59,7 +61,7 @@ def main() -> int:
     if os.environ.get("HF_TOKEN"):
         req.add_header("authorization", f"Bearer {os.environ['HF_TOKEN']}")
     kept: set[str] = set()
-    with urllib.request.urlopen(req) as r, tarfile.open(fileobj=r, mode="r|*") as tf:
+    with urlopen(req) as r, tarfile.open(fileobj=r, mode="r|*") as tf:
         for m in tf:
             parts = m.name.replace("\\", "/").split("/")
             if not m.isfile() or len(parts) < 2 or parts[-1] not in KEEP or not SAMPLE.match(parts[-2]):
