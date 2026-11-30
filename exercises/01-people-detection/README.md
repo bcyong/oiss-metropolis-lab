@@ -1,8 +1,9 @@
 # Exercise 1: People detection on store cameras
 
 This exercise counts shoppers on a store floor from ceiling cameras, using NVIDIA's pretrained
-PeopleNet detectors. It publishes the counts as OISS `ZoneMetric` records: for each zone and each
-one-minute window, the average and peak number of people. A store-analytics vendor sends a
+PeopleNet detectors. It writes the counts out as
+[OISS](https://github.com/bcyong/oiss) `ZoneMetric` records: for each zone and each one-minute
+window, the average and peak number of people. A store-analytics vendor sends a
 retailer this foot-traffic feed today. Here the feed is built from a public dataset of real store
 video and scored against that dataset's hand-labeled shopper positions.
 
@@ -61,6 +62,61 @@ each step to its Metropolis counterpart.
 
 Only the aggregates go into OISS: no box, image crop or position. The boxes, floor points and
 frames go only to an optional MCAP recording on your own disk, for review in Foxglove.
+
+## What it writes in OISS
+
+OISS, the Open Intelligent Store Specification, is an open format for what store-intelligence
+systems report, so a retailer can pool several vendors' output with its own systems, and any
+analytics or agent platform can read it. This exercise plays the part of a foot-traffic vendor:
+its only output is OISS, so it can sit beside any other source of the same records.
+
+Each run writes one OISS store day for the lab's made-up store, `lab-tracking`, under
+`out/<model>/lab-tracking/<date>/`:
+
+- **`store-layout.json`:** one `StoreLayout` record, the floor plan in meters, with each camera's
+  position and the zones. The `ZoneMetric` records refer to these zones by ID.
+- **`zone-metrics.jsonl`:** one `ZoneMetric` record per zone per one-minute window, one record per
+  line.
+- **`manifest.json`:** record counts and file hashes for the day. It's part of the folder layout,
+  not an OISS record.
+
+A record looks like this. It's a CloudEvents envelope with OISS's own fields
+(`oissversion`, `oissstore`, `oissprivacy`), and the counts in `data`. The numbers here are
+made up, and the window is two seconds long because a 30-frame run is two seconds of video:
+
+```json
+{
+  "specversion": "1.0",
+  "id": "zm-sales-floor-007_site03_sparse_tracks-090002",
+  "source": "urn:oiss:lab-tracking:lab:people-counter",
+  "type": "oiss.ZoneMetric",
+  "time": "2026-11-17T09:00:02.000-08:00",
+  "subject": "sales-floor",
+  "dataschema": "https://raw.githubusercontent.com/bcyong/oiss/v0.2/schemas/v0.2/zone-metric.schema.json",
+  "datacontenttype": "application/json",
+  "oissversion": "0.2",
+  "oissstore": "lab-tracking",
+  "oissprivacy": "aggregate",
+  "data": {
+    "window": { "start": "2026-11-17T09:00:00.000-08:00", "end": "2026-11-17T09:00:02.000-08:00" },
+    "location": { "zone": "sales-floor" },
+    "metrics": { "avgOccupancy": 2.6, "peakOccupancy": 3 },
+    "confidence": 0.817,
+    "provenance": {
+      "system": "oiss-metropolis-lab",
+      "model": { "name": "PeopleNet Transformer v2", "version": "deployable_v1.0" },
+      "synthetic": true
+    }
+  }
+}
+```
+
+- **`oissprivacy: aggregate`:** the record holds counts only, nothing about any one person.
+- **`provenance`:** which system and model made it, so a consumer can weigh or compare sources.
+  `synthetic: true` is required for demo and test data, and the store is made up.
+- **Validation:** every record is checked against the OISS v0.2 schemas as it's written, with the
+  validator from the `vendor/oiss` submodule, and against the day's store layout (a `ZoneMetric`
+  must name a zone the layout has). A record that fails stops the run.
 
 ## Technology used
 
