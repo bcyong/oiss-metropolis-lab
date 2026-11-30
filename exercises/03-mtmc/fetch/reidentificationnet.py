@@ -17,10 +17,10 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-import urllib.request
 import zipfile
 from pathlib import Path
 
+from lab.net import download
 from mtmc.appearance import MODELS_DIR, REID_NGC, REID_VERSION
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -51,11 +51,14 @@ def fetch() -> Path:
     for url in urls(REID_NGC, REID_VERSION):
         print(f"GET {url}")
         try:
-            with urllib.request.urlopen(url) as r, open(archive, "wb") as f:
-                shutil.copyfileobj(r, f)
-            break
+            download(url, archive)
         except Exception as e:  # try the next URL form
             print(f"  {e}")
+            continue
+        if zipfile.is_zipfile(archive):
+            break
+        print("  the reply wasn't a zip")
+        archive.unlink()
     else:
         raise SystemExit(
             f"Could not download {REID_NGC}:{REID_VERSION}. Open https://catalog.ngc.nvidia.com/orgs/nvidia/teams/"
