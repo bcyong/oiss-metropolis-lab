@@ -54,7 +54,7 @@ for its public dataset. Downloads go to `data/` and output to `out/`, which git 
 | 1 | People detection on store cameras | ZoneMetric | Not started |
 | 2 | Tracking, zones and queue analytics | ZoneMetric | Not started |
 | 3 | Multi-camera tracking on the floor plan | ShopperPath | Not started |
-| 4 | Shelf detection and planogram compliance | ShelfObservation | Not started |
+| 4 | [Shelf detection and planogram compliance](exercises/04-shelf-check.md) | ShelfObservation, Evidence | Ready to run |
 | 5 | Loss prevention verification | Incident, Evidence | Not started |
 | 6 | Video search and an MCP server | Evidence | Not started |
 | 7 | DeepStream on a cloud GPU | ZoneMetric, ShopperPath | Not started |

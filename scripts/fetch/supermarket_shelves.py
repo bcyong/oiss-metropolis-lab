@@ -1,0 +1,83 @@
+"""Put the Supermarket Shelves photos in place for exercise 4.
+
+    uv run python scripts/fetch/supermarket_shelves.py                    # how to get it
+    uv run python scripts/fetch/supermarket_shelves.py --from ~/Downloads/<the download>
+
+Source: Humans in the Loop, https://humansintheloop.org/resources/datasets/supermarket-shelves-dataset/
+License: CC0 1.0 (public domain), open for academic and commercial use, per that page.
+45 shelf photos with 11,743 boxes in two classes, Product and Price.
+
+The publisher hands the dataset out through a short form on that page, so the download is
+yours to do in a browser. This script doesn't fill or submit the form. Point --from at
+what you downloaded (a .zip or an unpacked folder) and it copies it to
+data/supermarket-shelves/, which git ignores, and checks that the photos and their boxes
+read.
+"""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from lab.shelf.dataset import load_shelves  # noqa: E402
+
+PAGE = "https://humansintheloop.org/resources/datasets/supermarket-shelves-dataset/"
+
+
+def _safe_extract(archive: Path, dest: Path) -> None:
+    with zipfile.ZipFile(archive) as z:
+        for info in z.infolist():
+            target = (dest / info.filename).resolve()
+            if not str(target).startswith(str(dest.resolve())):
+                raise SystemExit(f"{archive} has a file outside its folder: {info.filename}")
+            if info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(info) as src, open(target, "wb") as out:
+                    shutil.copyfileobj(src, out)
+        # Archives often hold more archives; open one level of them.
+        for inner in sorted(dest.rglob("*.zip")):
+            _safe_extract(inner, inner.with_suffix(""))
+            inner.unlink()
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--from", dest="source", type=Path, help="the .zip or folder you downloaded")
+    p.add_argument("--dest", type=Path, default=ROOT / "data" / "supermarket-shelves")
+    args = p.parse_args()
+
+    if args.source is None:
+        if args.dest.is_dir():
+            photos = load_shelves(args.dest)
+            print(f"{len(photos)} photos already in {args.dest}")
+            return
+        print(f"Open {PAGE} in your browser, fill in its form, and download the dataset (CC0 1.0).")
+        print("Then run: uv run python scripts/fetch/supermarket_shelves.py --from <the .zip or folder>")
+        raise SystemExit(1)
+
+    src = args.source.expanduser()
+    if not src.exists():
+        raise SystemExit(f"{src} not found")
+    args.dest.mkdir(parents=True, exist_ok=True)
+    if src.is_dir():
+        shutil.copytree(src, args.dest, dirs_exist_ok=True)
+    else:
+        _safe_extract(src, args.dest)
+
+    photos = load_shelves(args.dest)
+    boxes = sum(len(ph.products) + len(ph.prices) for ph in photos)
+    print(f"{len(photos)} photos, {boxes} boxes in {args.dest}")
+    if len(photos) != 45 or boxes != 11743:
+        print("The publisher's page says 45 photos and 11,743 boxes; check that the whole download is there.")
+
+
+if __name__ == "__main__":
+    main()
