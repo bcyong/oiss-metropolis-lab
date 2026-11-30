@@ -12,6 +12,8 @@ import time
 
 import httpx
 
+from lab.net import ssl_context
+
 BASE_URL = os.environ.get("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
 
 # The same models the OISS demo uses: Nemotron 3 Nano Omni for its second look at shelf photos
@@ -32,7 +34,7 @@ def post(path: str, body: dict, timeout: float = 120.0, tries: int = 5) -> dict:
     headers = {"Authorization": f"Bearer {api_key()}", "Accept": "application/json"}
     delay = 2.0
     for attempt in range(tries):
-        r = httpx.post(f"{BASE_URL}{path}", json=body, headers=headers, timeout=timeout)
+        r = httpx.post(f"{BASE_URL}{path}", json=body, headers=headers, timeout=timeout, verify=ssl_context())
         if r.status_code in (429, 502, 503, 504) and attempt < tries - 1:
             time.sleep(delay)
             delay *= 2

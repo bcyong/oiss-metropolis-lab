@@ -5,6 +5,7 @@ description = "Hands-on NVIDIA Metropolis exercises that write their results as 
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "certifi>=2026.11.20",
     "httpx>=0.29.0",
     "huggingface-hub>=2.5.0",
     "mcp>=2.3.0",

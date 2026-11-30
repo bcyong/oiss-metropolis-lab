@@ -625,6 +625,7 @@ name = "oiss-metropolis-lab"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "certifi" },
     { name = "httpx" },
     { name = "huggingface-hub" },
     { name = "mcp" },
@@ -642,6 +643,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "certifi", specifier = ">=2026.11.20" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "huggingface-hub", specifier = ">=2.5.0" },
     { name = "mcp", specifier = ">=2.3.0" },
