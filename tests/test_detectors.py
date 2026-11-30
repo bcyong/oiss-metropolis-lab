@@ -113,3 +113,21 @@ def test_detector_finds_tensors_by_name_and_scales_boxes_to_the_frame():
     assert b.label == "person" and b.score == pytest.approx(0.9) and ms >= 0
     cx, cy = (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2
     assert cx == pytest.approx(30 * 16 * 896 / 960, rel=0.05) and cy == pytest.approx(17 * 16 * 672 / 544, rel=0.05)
+
+
+def test_detector_threshold_replaces_the_person_cut_off():
+    loose = Detector(SPECS["peoplenet"], session=FakeSession(), labels=("person", "bag", "face"), threshold=0.05)
+    strict = Detector(SPECS["peoplenet"], session=FakeSession(), labels=("person", "bag", "face"), threshold=0.99)
+    image = np.zeros((672, 896, 3), np.uint8)
+    n_loose = sum(d.label == "person" for d in loose.infer(image)[0])
+    n_strict = sum(d.label == "person" for d in strict.infer(image)[0])
+    assert n_loose >= 1 and n_strict == 0
+
+
+def test_query_decoder_takes_an_extra_first_class_as_taos_unused_background():
+    logits = np.full((1, 2, 4), -9.0, np.float32)
+    logits[0, 0, 1] = 3.0  # class 1, the first label
+    logits[0, 1, 0] = 3.0  # class 0, unused in TAO, so never a box
+    boxes = np.array([[[0.5, 0.5, 0.2, 0.4], [0.5, 0.5, 0.2, 0.4]]], np.float32)
+    found = QueryDecoder(labels=("person", "bag", "face")).decode(logits, boxes, (100, 100))
+    assert [d.label for d in found] == ["person"]

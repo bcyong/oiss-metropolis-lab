@@ -5,6 +5,9 @@ pred_logits (1 x queries x classes) and pred_boxes (1 x queries x 4, center x, c
 width and height, each normalized to 0-1). TAO's DINO post-processing takes a sigmoid of
 each logit, keeps the top scores over every query and class, and needs no NMS, since DINO
 learns not to repeat a box. That is what this does.
+
+TAO numbers classes from 1, so a DINO model can return one more class than its labels file
+lists, with an unused class 0. When that's the case, class 0 is taken as background.
 """
 
 from __future__ import annotations
@@ -23,10 +26,15 @@ class QueryDecoder:
     thresholds: dict[str, float] = field(default_factory=lambda: {"person": 0.5})
     default_threshold: float = 0.5
 
-    def decode(self, logits: np.ndarray, boxes: np.ndarray, image_size: tuple[int, int]) -> list[Detection]:
+    def decode(
+        self, logits: np.ndarray, boxes: np.ndarray, image_size: tuple[int, int]
+    ) -> list[Detection]:
         logits = np.asarray(logits, np.float32).reshape(-1, np.shape(logits)[-1])
         boxes = np.asarray(boxes, np.float32).reshape(-1, 4)
-        if logits.shape[1] != len(self.labels):
+        labels = self.labels
+        if logits.shape[1] == len(labels) + 1 and "background" not in labels:
+            labels = ("background", *labels)  # TAO's unused class 0
+        if logits.shape[1] != len(labels):
             raise ValueError(
                 f"the model has {logits.shape[1]} classes but {len(self.labels)} labels were given: {self.labels}"
             )
@@ -39,9 +47,12 @@ class QueryDecoder:
         found = []
         for idx in top:
             q, c = divmod(int(idx), logits.shape[1])
-            label = self.labels[c]
+            label = labels[c]
             score = float(flat[idx])
-            if score < self.thresholds.get(label, self.default_threshold) or label in ("background", "BG"):
+            if score < self.thresholds.get(label, self.default_threshold) or label in (
+                "background",
+                "BG",
+            ):
                 continue
             cx, cy, bw, bh = boxes[q]
             x1 = float(np.clip((cx - bw / 2) * w, 0, w))

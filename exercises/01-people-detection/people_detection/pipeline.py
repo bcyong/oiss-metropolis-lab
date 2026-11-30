@@ -1,9 +1,11 @@
-"""Exercise 1 end to end: Perceive frames -> PeopleNet -> floor points -> ZoneMetric.
+"""Exercise 1 end to end: Perceive frames -> person detector -> floor points -> ZoneMetric.
 
     frames (every camera in step)
       -> left sensor, 960x544 RGB tensor
-      -> PeopleNet on ONNX Runtime, decoded and NMS'd into boxes
+      -> PeopleNet Transformer v2 or PeopleNet on ONNX Runtime, decoded into person boxes
+      -> boxes in a camera's ignore zones dropped (a lamp, a privacy blur), if given
       -> person boxes cast to floor points through each camera's calibration
+      -> points moved by a camera's learned correction, if given
       -> points merged across overlapping cameras
       -> people per zone per frame
       -> ZoneMetric per zone per 1-minute window, written as an OISS store day
@@ -22,8 +24,10 @@ import numpy as np
 
 from lab.oiss import Day
 
+from lab.detectors.ignore import IgnoreZones
 from lab.detectors.models import Detector
 from lab.perceive.dataset import Scenario, scenario_starts
+from lab.perceive.geometry import point_in_polygon
 from lab.perceive.occupancy import OccupancySeries, Placement, floor_points, merge_views
 from lab.recording import Recorder
 from lab.perceive.store import FloorFrame, camera_id, layout_record
@@ -53,6 +57,8 @@ def run(
     limit: int | None = None,
     placement: Placement = Placement(),
     zones_dir: Path | None = ZONES_DIR,
+    ignore: IgnoreZones | None = None,
+    offsets=None,
     log=print,
 ) -> list[ScenarioResult]:
     keys = {s.scene_key for s in scenarios}
@@ -78,16 +84,20 @@ def run(
             result = ScenarioResult(scenario.name)
             for frame_no, images in scenario.frames(stride=stride, limit=limit):
                 when = series.time_of(frame_no)
-                dets = {}
+                dets, dropped = {}, {}
                 for name, image in images.items():
                     boxes, ms = detector.infer(image)
                     result.latency_ms.append(ms)
+                    if ignore is not None:
+                        boxes, dropped[name] = ignore.split(name, boxes)
                     dets[name] = boxes
-                people = merge_views(floor_points(dets, cams, frame, placement))
+                points = floor_points(dets, cams, frame, placement, offsets=offsets)
+                people = merge_views(points)
                 counts = series.add(frame_no, people)
                 truth_world = gt.at(frame_no) if gt else None
+                truth_plan = frame.to_plan(truth_world) if truth_world is not None else None
                 if score is not None:
-                    score.add(zones, people, frame.to_plan(truth_world))
+                    score.add(zones, people, truth_plan, points=points)
                 if recorder:
                     for name, image in images.items():
                         truth_px = None
@@ -95,8 +105,17 @@ def run(
                             pts3 = np.column_stack([truth_world, np.full(len(truth_world), placement.height)])
                             px = cams[name].project(pts3)
                             truth_px = px[cams[name].in_image(px)]
-                        recorder.frame(camera_id(name), when, image, [d for d in dets[name] if d.label == "person"], truth_px)
-                    recorder.json("/floor/people", when, {"people": [{"x": p.x, "y": p.y, "score": p.score, "cameras": list(p.cameras)} for p in people], "zones": counts})
+                        zone_boxes = [(z.x1, z.y1, z.x2, z.y2) for z in ignore.for_camera(name)] if ignore else None
+                        recorder.frame(
+                            camera_id(name),
+                            when,
+                            image,
+                            [d for d in dets[name] if d.label == "person"],
+                            truth_px,
+                            ignore_zones=zone_boxes,
+                            dropped=len(dropped.get(name, [])),
+                        )
+                    recorder.json("/floor/people", when, floor_message(zones, people, points, dets, truth_plan, dropped))
                 result.frames += 1
                 if result.frames % 50 == 0:
                     log(f"  frame {frame_no}: {sum(counts.values())} people")
@@ -114,6 +133,39 @@ def run(
     finally:
         if recorder:
             recorder.close()
+            layout = recorder.write_layout([(z["id"], z.get("name", z["id"])) for z in zones])
+            log(f"Foxglove layout: {layout}")
     folder = day.write(out)
     log(f"wrote {folder}")
     return results
+
+
+def floor_message(zones: list[dict], people, points, dets: dict, truth_plan, dropped: dict | None = None) -> dict:
+    """One frame on the floor: the people found, per camera what the model found, what its
+    ignore zones dropped and what reached the floor, and with ground truth, where the tracks put everyone. counts and
+    cameras are lists, in zone and camera order, so Foxglove plots can index them."""
+    msg = {
+        "people": [{"x": p.x, "y": p.y, "score": p.score, "cameras": list(p.cameras)} for p in people],
+        "zones": {},
+        "counts": [],
+        "cameras": [
+            {
+                "camera": camera_id(name),
+                "boxes": sum(d.label == "person" for d in boxes),
+                "ignored": len((dropped or {}).get(name, [])),
+                "onFloor": sum(cam == name for cam, *_ in points),
+            }
+            for name, boxes in dets.items()
+        ],
+    }
+    for z in zones:
+        poly = [(q["x"], q["y"]) for q in z["polygon"]]
+        n = sum(point_in_polygon(p.x, p.y, poly) for p in people)
+        entry = {"zone": z["id"], "people": n}
+        if truth_plan is not None:
+            entry["truth"] = int(sum(point_in_polygon(x, y, poly) for x, y in truth_plan))
+        msg["zones"][z["id"]] = n
+        msg["counts"].append(entry)
+    if truth_plan is not None:
+        msg["truth"] = [{"x": round(float(x), 3), "y": round(float(y), 3)} for x, y in truth_plan]
+    return msg
