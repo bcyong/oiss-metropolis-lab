@@ -226,6 +226,14 @@ The count numbers are the ones a store operator cares about: a staffing or queue
    correct the camera, and check the correction on another testcase of the same site, since it only
    holds where the first clip's shoppers stood.
 
+   On `007_site03_sparse_tracks`, every camera is in step. `C0001025_v1` is the one out of place: its
+   points land a steady +0.91, +0.29 m from the shoppers (spread 0.11 m), so its recorded position
+   doesn't match the floor. Correcting it raised 007's F1 from 0.794 to 0.949 and cut the count MAE
+   from 0.7 to 0.067, but that is the clip the correction was learned on, and all its points sat in
+   one patch about 0.3 by 0.4 m. On `006_site03_tracks`, the only other site03 testcase,
+   `C0001025_v1` placed nobody on the floor in 120 frames taken every 10th, with or without the
+   correction, so the correction can't be checked there. It stays off unless you pass `--offsets`.
+
 ## What's not checked yet
 
 The code was built and tested without the dataset or the model, on a made-up two-camera store in
@@ -246,7 +254,11 @@ The code was built and tested without the dataset or the model, on a made-up two
   Mac's CPU it scored F1 0.783 (PeopleNet's best was 0.5), at 1.65 s per image with the first
   rewrite. The rewrite now uses one GridSample per level and fixes the batch size at 1, which
   brought the network to 796 ms per image on CPU and 258 ms on Core ML (10-frame bench). Core ML
-  scores the same as the CPU on those 30 frames: F1 0.783, count MAE 0.767.
+  scores the same as the CPU on those 30 frames: F1 0.783, count MAE 0.767. Merging boxes cut off
+  by the frame edge (within 1% of the width or height) into the nearest whole person raised that to
+  F1 0.794, count MAE 0.7. On `006_site03_tracks`, which nothing here was tuned on, it scored F1
+  0.845, count MAE 0.367, and its cameras all landed within 0.75 m of a shopper 92 to 100% of the
+  time with no frame shift.
 - **Core ML:** whether Core ML takes every layer of the model, or hands some back to the CPU. The
   bench shows which provider actually ran.
 - **The OISS demo:** the store day uses the demo's day-folder layout, but the demo only opens its own
