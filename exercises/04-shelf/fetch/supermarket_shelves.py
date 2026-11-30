@@ -1,7 +1,7 @@
 """Put the Supermarket Shelves photos in place for exercise 4.
 
-    uv run python scripts/fetch/supermarket_shelves.py                    # how to get it
-    uv run python scripts/fetch/supermarket_shelves.py --from ~/Downloads/<the download>
+    uv run python exercises/04-shelf/fetch/supermarket_shelves.py                    # how to get it
+    uv run python exercises/04-shelf/fetch/supermarket_shelves.py --from ~/Downloads/<the download>
 
 Source: Humans in the Loop, https://humansintheloop.org/resources/datasets/supermarket-shelves-dataset/
 License: CC0 1.0 (public domain), open for academic and commercial use, per that page.
@@ -22,10 +22,10 @@ import sys
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from lab.shelf.dataset import load_shelves  # noqa: E402
+from shelf.dataset import load_shelves  # noqa: E402
 
 PAGE = "https://humansintheloop.org/resources/datasets/supermarket-shelves-dataset/"
 
@@ -60,7 +60,7 @@ def main() -> None:
             print(f"{len(photos)} photos already in {args.dest}")
             return
         print(f"Open {PAGE} in your browser, fill in its form, and download the dataset (CC0 1.0).")
-        print("Then run: uv run python scripts/fetch/supermarket_shelves.py --from <the .zip or folder>")
+        print("Then run: uv run python exercises/04-shelf/fetch/supermarket_shelves.py --from <the .zip or folder>")
         raise SystemExit(1)
 
     src = args.source.expanduser()

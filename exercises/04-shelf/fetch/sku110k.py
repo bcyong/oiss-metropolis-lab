@@ -1,7 +1,7 @@
 """Fetch SKU-110K's test split for exercise 4's gap detection at scale.
 
-    uv run python scripts/fetch/sku110k.py                       # stream the archive, keep the test split
-    uv run python scripts/fetch/sku110k.py --from SKU110K_fixed.tar.gz
+    uv run python exercises/04-shelf/fetch/sku110k.py                       # stream the archive, keep the test split
+    uv run python exercises/04-shelf/fetch/sku110k.py --from SKU110K_fixed.tar.gz
 
 Source: Goldman et al., "Precise Detection in Densely Packed Scenes" (CVPR 2019),
 github.com/eg4000/SKU110K_CVPR19. About 11,700 shelf photos with about 1.7 million product
@@ -22,7 +22,7 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 URLS = [
     "https://trax-geometry.s3.amazonaws.com/cvpr_challenge/SKU110K_fixed.tar.gz",
     "http://trax-geometry.s3.amazonaws.com/cvpr_challenge/SKU110K_fixed.tar.gz",

@@ -7,7 +7,7 @@ nearest reference. Two embedders:
   retail-recognition  NVIDIA Retail Object Recognition (TAO, nvidia/tao/retail_object_recognition,
                       deployable_v2.0, a decrypted ONNX). 224x224 RGB scaled to 0..1, the
                       preprocessing its DeepStream config gives (net-scale-factor 1/255, no
-                      offsets). Fetch it with scripts/fetch/retail_recognition.py
+                      offsets). Fetch it with exercises/04-shelf/fetch/retail_recognition.py
   color               a color and shape signature built with OpenCV: a hue and saturation histogram and a
                       small grayscale thumbnail. No model; it runs anywhere, including CI, and
                       is a fair baseline on packaging that differs by color
@@ -23,7 +23,7 @@ from typing import Protocol
 import cv2
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 RECOGNITION_DIR = ROOT / "models" / "retail-object-recognition"
 
 
@@ -66,7 +66,7 @@ class RetailRecognition:
 
         models = sorted(folder.rglob("*.onnx"))
         if not models:
-            raise FileNotFoundError(f"no .onnx under {folder}. Run scripts/fetch/retail_recognition.py first.")
+            raise FileNotFoundError(f"no .onnx under {folder}. Run exercises/04-shelf/fetch/retail_recognition.py first.")
         providers = {"cpu": ["CPUExecutionProvider"], "coreml": ["CoreMLExecutionProvider", "CPUExecutionProvider"], "cuda": ["CUDAExecutionProvider", "CPUExecutionProvider"]}[provider]
         self.session = ort.InferenceSession(str(models[0]), providers=[p for p in providers if p in ort.get_available_providers()])
         self.input = self.session.get_inputs()[0]

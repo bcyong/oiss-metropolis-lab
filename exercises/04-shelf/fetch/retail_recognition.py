@@ -1,6 +1,6 @@
 """Fetch NVIDIA Retail Object Recognition from the NGC catalog for exercise 4.
 
-    uv run python scripts/fetch/retail_recognition.py
+    uv run python exercises/04-shelf/fetch/retail_recognition.py
 
   nvidia/tao/retail_object_recognition:deployable_v2.0
       The embedding model behind Metropolis Few-Shot Product Recognition: FAN-Base-Hybrid,
@@ -22,7 +22,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 NGC = "nvidia/tao/retail_object_recognition"
 VERSION = "deployable_v2.0"
 DEST = ROOT / "models" / "retail-object-recognition"
@@ -70,7 +70,7 @@ def main() -> None:
     for f in sorted(DEST.rglob("*")):
         if f.is_file():
             print(f"  {f.relative_to(ROOT)}  {f.stat().st_size / 1e6:.1f} MB")
-    print("Check it with: uv run python -m lab.shelf inspect")
+    print("Check it with: uv run python -m shelf inspect")
 
 
 if __name__ == "__main__":

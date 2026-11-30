@@ -30,7 +30,7 @@ from typing import Sequence
 
 import numpy as np
 
-from ..oiss import make_record
+from lab.oiss import make_record
 from .boxes import Box, median_width
 from .dataset import ShelfPhoto
 

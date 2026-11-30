@@ -121,7 +121,7 @@ def load_shelves(root: Path | str) -> list[ShelfPhoto]:
     """Every labeled photo under root, in name order. Raises FileNotFoundError if none."""
     root = Path(root)
     if not root.is_dir():
-        raise FileNotFoundError(f"{root} not found. See exercises/04-shelf-check.md for how to get Supermarket Shelves.")
+        raise FileNotFoundError(f"{root} not found. See exercises/04-shelf/README.md for how to get Supermarket Shelves.")
     images = _images(root)
     photos = _supervisely(root, images)
     if not photos:
@@ -145,7 +145,7 @@ def load_sku110k(root: Path | str, split: str = "test", limit: int | None = None
     root = Path(root)
     csv_path = root / "annotations" / f"annotations_{split}.csv"
     if not csv_path.exists():
-        raise FileNotFoundError(f"{csv_path} not found. Run scripts/fetch/sku110k.py first.")
+        raise FileNotFoundError(f"{csv_path} not found. Run exercises/04-shelf/fetch/sku110k.py first.")
     photos: dict[str, ShelfPhoto] = {}
     order: list[str] = []
     rows = defaultdict(list)

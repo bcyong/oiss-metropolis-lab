@@ -16,7 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from ..oiss import make_record
+from lab.oiss import make_record
 from .boxes import Box
 from .compliance import Read, crop
 from .planogram import STORE, Fixture

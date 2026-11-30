@@ -29,7 +29,7 @@ from typing import Sequence
 
 import cv2
 
-from ..oiss import Day
+from lab.oiss import Day
 from . import planogram as pg
 from .annotate import draw
 from .boxes import EMPTY, PRODUCT, score

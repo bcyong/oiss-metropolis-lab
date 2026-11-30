@@ -29,12 +29,12 @@ already describes as running on Metropolis.
   `product . empty shelf` and finds the gaps themselves, while Retail Object Detection only
   knows "retail item" and leaves the gaps to be worked out from the boxes it found.
 - How NVIDIA's hosted vision APIs take media: upload through the NVCF asset service, call
-  with the asset id, poll a 202 (`lab/shelf/nvcf.py`).
+  with the asset id, poll a 202 (`shelf/nvcf.py`).
 - How a planogram is laid out: fixture, shelf (level 0 at the bottom), facing (left to
-  right), item, facings and capacity (`lab/shelf/planogram.py`).
+  right), item, facings and capacity (`shelf/planogram.py`).
 - How a shelf read becomes a record any planogram system can check: `status`, `fillLevel`,
   `planogramGtin` and `observedGtin` on one facing, with the evidence's retention and access.
-- Why a fixed camera holds a change until it repeats (`agree` in `lab/shelf/compliance.py`).
+- Why a fixed camera holds a change until it repeats (`agree` in `shelf/compliance.py`).
 
 ## The data
 
@@ -61,8 +61,8 @@ fill in. Open
 submit the form and download the dataset. Then point the script at what you downloaded:
 
 ```sh
-uv run python scripts/fetch/supermarket_shelves.py --from ~/Downloads/<the .zip or folder>
-uv run python -m lab.shelf info
+uv run python exercises/04-shelf/fetch/supermarket_shelves.py --from ~/Downloads/<the .zip or folder>
+uv run python -m shelf info
 ```
 
 `info` lists each photo with the shelves and facings its price tags give. The reader takes
@@ -79,8 +79,8 @@ export NVIDIA_API_KEY=nvapi-...
 **Retail Object Recognition** (optional, for item matching with NVIDIA's embedding model):
 
 ```sh
-uv run python scripts/fetch/retail_recognition.py
-uv run python -m lab.shelf inspect
+uv run python exercises/04-shelf/fetch/retail_recognition.py
+uv run python -m shelf inspect
 ```
 
 It downloads `nvidia/tao/retail_object_recognition:deployable_v2.0` (a decrypted ONNX) from
@@ -90,7 +90,7 @@ used as the embedding. The model is under NVIDIA's model EULA; read it on the NG
 **SKU-110K** (optional, 13.6 GB streamed, about 3 GB kept):
 
 ```sh
-uv run python scripts/fetch/sku110k.py
+uv run python exercises/04-shelf/fetch/sku110k.py
 ```
 
 ## Run it
@@ -98,13 +98,13 @@ uv run python scripts/fetch/sku110k.py
 1. The planogram logic on its own, from the dataset's boxes (no API calls):
 
    ```sh
-   uv run python -m lab.shelf run --detector labels
+   uv run python -m shelf run --detector labels
    ```
 
 2. The same five sections through NV Grounding DINO, recorded for Foxglove:
 
    ```sh
-   uv run python -m lab.shelf run --detector grounding-dino --mcap out/shelf.mcap
+   uv run python -m shelf run --detector grounding-dino --mcap out/shelf.mcap
    ```
 
    The first call is also the check the plan asked for: NVIDIA's examples send video, so the
@@ -113,7 +113,7 @@ uv run python scripts/fetch/sku110k.py
    `out/cache/`, and this shows what one holds and the boxes read from it:
 
    ```sh
-   uv run python -m lab.shelf raw "$(ls out/cache/nv-grounding-dino/*.zip | head -1)"
+   uv run python -m shelf raw "$(ls out/cache/nv-grounding-dino/*.zip | head -1)"
    ```
 
    If the boxes look shifted or squashed, rerun with `--box-format xywh` (or `cxcywh`); the
@@ -122,7 +122,7 @@ uv run python scripts/fetch/sku110k.py
 3. Retail Object Detection, the fixed-class detector, for comparison:
 
    ```sh
-   uv run python -m lab.shelf run --detector retail-object-detection
+   uv run python -m shelf run --detector retail-object-detection
    ```
 
 4. The misplaced-item test: swap two facings' products in a copy of one photo (an edit of a
@@ -130,19 +130,19 @@ uv run python scripts/fetch/sku110k.py
    products from `out/lab-shelves/planogram.json` or the annotated image, for example:
 
    ```sh
-   uv run python -m lab.shelf run --detector grounding-dino --swap sec-01-s1-f00 sec-01-s2-f03
+   uv run python -m shelf run --detector grounding-dino --swap sec-01-s1-f00 sec-01-s2-f03
    ```
 
 5. Item matching with NVIDIA's embedding model instead of the color baseline:
 
    ```sh
-   uv run python -m lab.shelf run --detector grounding-dino --embedder retail-recognition --provider coreml
+   uv run python -m shelf run --detector grounding-dino --embedder retail-recognition --provider coreml
    ```
 
 6. Gap detection at scale on SKU-110K's test split (100 photos by default):
 
    ```sh
-   uv run python -m lab.shelf gaps --detector grounding-dino --limit 100
+   uv run python -m shelf gaps --detector grounding-dino --limit 100
    ```
 
 Each run writes to `out/shelf-<detector>/`:
@@ -195,14 +195,18 @@ experiment.
 
 | File | What it does |
 |---|---|
-| `lab/shelf/dataset.py` | Reads Supermarket Shelves (three label formats) and SKU-110K |
-| `lab/shelf/planogram.py` | Shelves, facings, capacity and items from the boxes; the StoreLayout record |
-| `lab/shelf/nvcf.py` | NVIDIA's asset upload, invoke and 202 polling, and the answer cache |
-| `lab/shelf/detectors.py` | Dataset boxes, NV Grounding DINO, Retail Object Detection; answer parsing |
-| `lab/shelf/embed.py` | Retail Object Recognition (ONNX) and the color baseline |
-| `lab/shelf/compliance.py` | Fill level, status, item match, the two-look rule |
-| `lab/shelf/edits.py` | The second look and the swap test |
-| `lab/shelf/records.py` | ShelfObservation and Evidence records, and the evidence crops |
-| `lab/shelf/pipeline.py` | The whole run, and the compliance report |
-| `lab/shelf/gaps.py`, `lab/shelf/scale.py` | Gap finding, and the SKU-110K run |
-| `lab/shelf/recording.py`, `lab/shelf/annotate.py` | MCAP for Foxglove, annotated images |
+| `shelf/dataset.py` | Reads Supermarket Shelves (three label formats) and SKU-110K |
+| `shelf/planogram.py` | Shelves, facings, capacity and items from the boxes; the StoreLayout record |
+| `shelf/nvcf.py` | NVIDIA's asset upload, invoke and 202 polling, and the answer cache |
+| `shelf/detectors.py` | Dataset boxes, NV Grounding DINO, Retail Object Detection; answer parsing |
+| `shelf/embed.py` | Retail Object Recognition (ONNX) and the color baseline |
+| `shelf/compliance.py` | Fill level, status, item match, the two-look rule |
+| `shelf/edits.py` | The second look and the swap test |
+| `shelf/records.py` | ShelfObservation and Evidence records, and the evidence crops |
+| `shelf/pipeline.py` | The whole run, and the compliance report |
+| `shelf/gaps.py`, `shelf/scale.py` | Gap finding, and the SKU-110K run |
+| `shelf/recording.py`, `shelf/annotate.py` | MCAP for Foxglove, annotated images |
+| `fetch/` | Gets Supermarket Shelves (from your download), SKU-110K and the recognition model |
+| `tests/` | CI tests on a drawn test shelf and a fake NVIDIA API |
+
+Everything for this exercise is in this folder. The shared OISS record writer is `lab/oiss/`.

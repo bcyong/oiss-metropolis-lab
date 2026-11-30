@@ -10,7 +10,7 @@
 
 Both hosted models answer with a zip whose JSON layout isn't documented. parse_detections
 reads every common box layout it finds in it, and the raw zip is kept under the cache
-folder so you can look at the real thing (`python -m lab.shelf raw <zip>`) and rerun
+folder so you can look at the real thing (`python -m shelf raw <zip>`) and rerun
 without calling the API again.
 
 Retail Object Detection's API takes video only (input_video), so a photo goes up as a one

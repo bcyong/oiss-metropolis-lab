@@ -7,8 +7,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from lab.oiss import check
-from lab.shelf import planogram as pg
-from lab.shelf.dataset import load_shelves, load_sku110k
+from shelf import planogram as pg
+from shelf.dataset import load_shelves, load_sku110k
 from oiss_validate.core import gtin_check_digit_ok
 
 import shelf_fixture as F
@@ -25,7 +25,7 @@ def test_each_annotation_format_reads_the_same(tmp_path, writer):
 
 
 def test_missing_dataset_says_where_to_get_it(tmp_path):
-    with pytest.raises(FileNotFoundError, match="04-shelf-check"):
+    with pytest.raises(FileNotFoundError, match="04-shelf"):
         load_shelves(tmp_path / "nope")
 
 

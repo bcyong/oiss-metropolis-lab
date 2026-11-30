@@ -9,11 +9,11 @@ import zipfile
 import numpy as np
 import pytest
 
-from lab.shelf import gaps, scale
-from lab.shelf.boxes import EMPTY, PRODUCT, Box, match, nms
-from lab.shelf.dataset import ShelfPhoto, load_sku110k
-from lab.shelf.detectors import GroundingDino, Labels, RetailObjectDetection, parse_detections, zip_json
-from lab.shelf.nvcf import ASSETS, STATUS, Cache, Client, Response
+from shelf import gaps, scale
+from shelf.boxes import EMPTY, PRODUCT, Box, match, nms
+from shelf.dataset import ShelfPhoto, load_sku110k
+from shelf.detectors import GroundingDino, Labels, RetailObjectDetection, parse_detections, zip_json
+from shelf.nvcf import ASSETS, STATUS, Cache, Client, Response
 
 import shelf_fixture as F
 

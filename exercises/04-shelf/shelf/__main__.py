@@ -1,4 +1,4 @@
-"""Command line for exercise 4. Run `uv run python -m lab.shelf --help`."""
+"""Command line for exercise 4. Run `uv run python -m shelf --help`."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from . import detectors, embed, pipeline, planogram, scale
 from .dataset import load_shelves, load_sku110k
 from .detectors import parse_detections, zip_json
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 SHELVES = ROOT / "data" / "supermarket-shelves"
 SKU = ROOT / "data" / "sku110k"
 DEFAULT_START = "2026-11-17T07:00:00-08:00"
@@ -46,12 +46,12 @@ def _pick(photos, wanted: list[str], count: int):
         elif w.isdigit() and int(w) < len(photos):
             picked.append(photos[int(w)])
         else:
-            raise ValueError(f"no photo named {w}; `python -m lab.shelf info` lists them")
+            raise ValueError(f"no photo named {w}; `python -m shelf info` lists them")
     return picked
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python -m lab.shelf", description=__doc__)
+    p = argparse.ArgumentParser(prog="python -m shelf", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
 
     i = sub.add_parser("info", help="list the shelf photos and the planogram each one gives")

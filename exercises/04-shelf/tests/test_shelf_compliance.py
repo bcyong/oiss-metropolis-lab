@@ -8,13 +8,13 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from lab.shelf import compliance as c
-from lab.shelf import embed, pipeline
-from lab.shelf import planogram as pg
-from lab.shelf.boxes import EMPTY, Box
-from lab.shelf.dataset import load_shelves
-from lab.shelf.detectors import Labels
-from lab.shelf.edits import second_look, swap
+from shelf import compliance as c
+from shelf import embed, pipeline
+from shelf import planogram as pg
+from shelf.boxes import EMPTY, Box
+from shelf.dataset import load_shelves
+from shelf.detectors import Labels
+from shelf.edits import second_look, swap
 
 import shelf_fixture as F
 
@@ -109,7 +109,7 @@ def test_pipeline_writes_a_valid_oiss_day(tmp_path):
 
 
 def test_command_line_run(tmp_path, capsys):
-    from lab.shelf.__main__ import main
+    from shelf.__main__ import main
 
     data = F.write_supervisely(tmp_path / "ds")
     assert main(["info", "--data", str(data)]) == 0
