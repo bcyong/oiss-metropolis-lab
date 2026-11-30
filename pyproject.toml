@@ -4,7 +4,15 @@ version = "0.1.0"
 description = "Hands-on NVIDIA Metropolis exercises that write their results as OISS records"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["oiss-validate"]
+dependencies = [
+    "httpx>=0.29.0",
+    "huggingface-hub>=2.5.0",
+    "mcp>=2.3.0",
+    "numpy>=2.4.6",
+    "oiss-validate",
+    "onnxruntime>=1.32.0",
+    "opencv-python-headless>=5.1.0.95",
+]
 
 [dependency-groups]
 dev = ["pytest>=7"]

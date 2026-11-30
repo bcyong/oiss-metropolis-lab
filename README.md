@@ -56,7 +56,7 @@ for its public dataset. Downloads go to `data/` and output to `out/`, which git 
 | 3 | Multi-camera tracking on the floor plan | ShopperPath | Not started |
 | 4 | Shelf detection and planogram compliance | ShelfObservation | Not started |
 | 5 | Loss prevention verification | Incident, Evidence | Not started |
-| 6 | Video search and an MCP server | Evidence | Not started |
+| 6 | [Video search and an MCP server](exercises/06-video-search.md) | Evidence | Ready to run once exercise 1 is merged |
 | 7 | DeepStream on a cloud GPU | ZoneMetric, ShopperPath | Not started |
 
 ## Moving to a newer OISS
