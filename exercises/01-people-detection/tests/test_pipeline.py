@@ -10,7 +10,7 @@ import pytest
 import lab.perceive.synthetic as fx
 from lab.oiss import check
 from lab.perceive.dataset import Scenario
-from lab.detectors import Detection
+from lab.detectors import Detection, IgnoreZones
 from lab.detectors.ignore import learn_from_frames
 from people_detection.pipeline import floor_message, run
 
@@ -161,3 +161,21 @@ def test_ignore_zones_drop_a_lamp_the_detector_calls_a_person(scenario, tmp_path
 
     msg = floor_message([], [], [], {lamp_cam: []}, None, {lamp_cam: [Detection("person", 0.45, 5, 5, 40, 60)]})
     assert msg["cameras"][0]["ignored"] == 1
+
+
+def test_ignore_command_learns_again_from_saved_boxes(scenario, tmp_path, capsys):
+    from lab.detectors.ignore import boxes_to_json
+    from people_detection.__main__ import main
+
+    lamp = Detection("person", 0.45, 5, 5, 40, 60)
+    saved = tmp_path / "seen.boxes.json"
+    saved.write_text(json.dumps(boxes_to_json([{"C0000001_v1": [lamp] if t % 5 == 0 else []} for t in range(40)])))
+    out = tmp_path / "ignore.json"
+    args = ["ignore", fx.CASE, "--data", str(scenario.root), "--from-boxes", str(saved), "--out", str(out)]
+
+    assert main(args) == 0
+    text = capsys.readouterr().out
+    assert "near miss (5, 5) to (40, 60): 20% of frames (20%/20%/20%/20% by quarter), score 0.45" in text
+    assert main([*args, "--min-share", "0.15"]) == 0
+    assert "zone (5, 5) to (40, 60): 20% of frames" in capsys.readouterr().out
+    assert len(IgnoreZones.load(out).for_camera("C0000001_v1")) == 1

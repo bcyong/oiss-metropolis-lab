@@ -8,7 +8,16 @@ from datetime import datetime
 from pathlib import Path
 
 from .bench import bench, frames_for_bench, markdown as bench_markdown
-from lab.detectors.ignore import MIN_SHARE, IgnoreZones, learn_from_frames
+from lab.detectors.ignore import (
+    GROUP_IOU,
+    MIN_PART_SHARE,
+    MIN_SHARE,
+    IgnoreZones,
+    boxes_from_json,
+    boxes_to_json,
+    detect_frames,
+    learn,
+)
 from lab.detectors.models import SPECS, Detector, describe
 from lab.detectors.views import parse_rotations, with_views
 from lab.perceive.occupancy import Placement
@@ -57,7 +66,10 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--stride", type=int, default=5, help="look at every Nth frame of the whole clip")
     g.add_argument("--limit", type=int, help="stop after this many frames (the default reads the whole clip)")
     g.add_argument("--min-share", type=float, default=MIN_SHARE, help="share of frames a spot needs a box in")
-    g.add_argument("--out", type=Path, help="default out/<model>/ignore/<scenario>.json")
+    g.add_argument("--min-part-share", type=float, default=MIN_PART_SHARE, help="share it needs in each quarter of the clip")
+    g.add_argument("--group-iou", type=float, default=GROUP_IOU, help="how alike two boxes are to count as one spot")
+    g.add_argument("--from-boxes", type=Path, help="learn again from a saved .boxes.json, without running the detector")
+    g.add_argument("--out", type=Path, help="default out/<model>/ignore/<scenario>.json, with the boxes beside it")
 
     w = sub.add_parser("sweep", help="score thresholds, letterboxing and rotations against ground truth")
     w.add_argument("scenario")
@@ -146,24 +158,41 @@ def _run(args) -> int:
 
     if args.cmd == "ignore":
         scenario = Scenario(args.data, args.scenario)
-        detector = with_views(
-            Detector(SPECS[args.model], args.provider, threshold=args.threshold),
-            letterbox=args.letterbox,
-            rotations=args.rotations,
-        )
-        print(f"learning ignore zones for {args.scenario}: {detector.spec.name} on {', '.join(detector.providers)}, every {args.stride} frames")
-        frames = (images for _, images in scenario.frames(stride=args.stride, limit=args.limit))
-        zones = learn_from_frames(detector, frames, log=print, min_share=args.min_share)
         out = args.out or ROOT / "out" / args.model / "ignore" / f"{args.scenario}.json"
+        saved = out.with_suffix(".boxes.json")
+        if args.from_boxes:
+            seen = boxes_from_json(json.loads(args.from_boxes.read_text()))
+            print(f"learning ignore zones for {args.scenario} from the {len(seen)} frames in {args.from_boxes}")
+        else:
+            detector = with_views(
+                Detector(SPECS[args.model], args.provider, threshold=args.threshold),
+                letterbox=args.letterbox,
+                rotations=args.rotations,
+            )
+            print(
+                f"learning ignore zones for {args.scenario}: {detector.spec.name} on "
+                f"{', '.join(detector.providers)}, every {args.stride} frames"
+            )
+            frames = (images for _, images in scenario.frames(stride=args.stride, limit=args.limit))
+            seen = detect_frames(detector, frames, log=print)
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            saved.write_text(json.dumps(boxes_to_json(seen)) + "\n")
+        zones = learn(seen, group_iou=args.group_iou, min_share=args.min_share, min_part_share=args.min_part_share)
         zones.save(out)
         print(zones.note)
         for cam in sorted(c.name for c in scenario.cameras):
             found = zones.for_camera(cam)
-            if not found:
-                print(f"  {cam}: none")
+            print(f"  {cam}: {len(found) or 'no'} zone{'' if len(found) == 1 else 's'}")
             for z in found:
-                print(f"  {cam}: ({z.x1:.0f}, {z.y1:.0f}) to ({z.x2:.0f}, {z.y2:.0f}), in {z.share:.0%} of frames, score {z.score}")
-        print(f"wrote {out}")
+                print(f"    zone ({z.x1:.0f}, {z.y1:.0f}) to ({z.x2:.0f}, {z.y2:.0f}): {z.share:.0%} of frames, score {z.score}")
+            for g in zones.near_misses.get(cam, []):
+                x1, y1, x2, y2 = g["box"]
+                parts = "/".join(f"{v:.0%}" for v in g["partShares"])
+                print(
+                    f"    near miss ({x1:.0f}, {y1:.0f}) to ({x2:.0f}, {y2:.0f}): {g['share']:.0%} of frames "
+                    f"({parts} by quarter), score {g['score']}"
+                )
+        print(f"wrote {out}" + ("" if args.from_boxes else f" and {saved}"))
         return 0
 
     scenario = Scenario(args.data, args.scenario)

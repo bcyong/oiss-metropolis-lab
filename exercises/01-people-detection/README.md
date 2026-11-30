@@ -175,6 +175,14 @@ The count numbers are the ones a store operator cares about: a staffing or queue
    recording outlines them in gray, so check in Foxglove that each one sits on a thing, not a shelf
    where shoppers stop. A box that overlaps a zone by IoU 0.5 or more is dropped; someone walking past
    overlaps it only partly. `sweep` takes `--ignore` too.
+
+   The command also lists each camera's busiest spots that fell short, with their share of frames
+   in each quarter of the clip, and saves every box it saw beside the zones as `.boxes.json`. Learn
+   again from those with other settings, without running the detector:
+
+   ```sh
+   uv run python -m people_detection ignore 007_site03_sparse_tracks --from-boxes out/peoplenet/ignore/007_site03_sparse_tracks.boxes.json --min-share 0.15 --group-iou 0.5
+   ```
 4. **Move the anchor.** These cameras look nearly straight down, so the box center at torso height
    (`--anchor center --height 0.9`, the default) should place people better than the box bottom on the
    floor (`--anchor bottom --height 0`). Run both and compare the position error.

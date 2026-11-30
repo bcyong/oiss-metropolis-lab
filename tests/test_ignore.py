@@ -1,7 +1,9 @@
 """Ignore zones: learned from boxes that stay put through a whole clip, and the boxes they drop."""
 
 from lab.detectors import Detection, IgnoreZones
-from lab.detectors.ignore import learn
+import json
+
+from lab.detectors.ignore import boxes_from_json, boxes_to_json, learn
 
 LAMP = Detection("person", 0.45, 600, 100, 700, 400)
 
@@ -54,3 +56,19 @@ def test_zones_round_trip_through_their_file(tmp_path):
         and back.drop_iou == zones.drop_iou
         and "Learned from 20 frames" in back.note
     )
+
+
+def test_spots_that_fall_short_are_kept_as_near_misses():
+    # The lamp in 20% of frames, every part of the clip: busy, but under the 25% bar.
+    frames = [{"cam": [LAMP] if t % 5 == 0 else []} for t in range(100)]
+    zones = learn(frames)
+    assert zones.for_camera("cam") == []
+    (miss,) = zones.near_misses["cam"]
+    assert miss["box"] == [600, 100, 700, 400] and miss["share"] == 0.2 and miss["partShares"] == [0.2] * 4
+    assert learn(frames, min_share=0.15).for_camera("cam")
+
+
+def test_saved_boxes_learn_the_same_zones():
+    frames = [{"cam": [LAMP, person(10 + 5 * t, 300)]} for t in range(20)]
+    again = boxes_from_json(json.loads(json.dumps(boxes_to_json(frames))))
+    assert again == frames and learn(again).cameras == learn(frames).cameras
