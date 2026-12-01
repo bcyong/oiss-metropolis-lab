@@ -1,8 +1,8 @@
 """From shopper tracks to the store KPIs a people-counting vendor reports, as OISS ZoneMetric.
 
-The input is any set of anonymous floor tracks: the lab's own (PeopleNet, merged across
-cameras, then ByteTrack), or a dataset's ground truth, so the two can be scored with the
-same code. For each zone and each clock-aligned window:
+The input is any set of anonymous floor tracks: the lab's own (PeopleNet Transformer v2 or
+PeopleNet, merged across cameras, then ByteTrack), or a dataset's ground truth, so the two
+can be scored with the same code. For each zone and each clock-aligned window:
 
   traffic          shoppers who entered the zone in the window. With an entrance line,
                    shoppers who crossed it into the store instead. A shopper already in

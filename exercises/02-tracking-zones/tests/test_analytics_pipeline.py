@@ -7,6 +7,8 @@ from datetime import datetime
 
 import pytest
 
+from lab.detectors.boxes import Detection
+
 from tracking_zones.__main__ import main
 from tracking_zones.pipeline import TRUTH, run
 from lab.perceive.dataset import Scenario
@@ -115,3 +117,79 @@ def test_offsets_move_each_cameras_floor_points(setup, tmp_path):
     (base,) = run([scenario], fx.BlobDetector(), tmp_path / "a", START, zones_dir=zones, log=lambda *_: None)
     (moved,) = run([scenario], fx.BlobDetector(), tmp_path / "b", START, zones_dir=zones, offsets=FloorOffsets(steps), log=lambda *_: None)
     assert moved.tracking["MOTP"] == pytest.approx(base.tracking["MOTP"] + 0.4, abs=0.05)
+
+
+def test_commands_find_the_repos_shared_folders():
+    from tracking_zones.__main__ import DATA, ROOT
+
+    assert (ROOT / "pyproject.toml").exists() and (ROOT / "lab").is_dir()
+    assert DATA == ROOT / "data" / "perceive"
+
+
+class LampDetector(fx.BlobDetector):
+    """The blob finder plus a lamp it takes for a person, in the same spot in every frame."""
+
+    def infer(self, image):
+        dets, ms = super().infer(image)
+        return dets + [Detection("person", 0.8, 400.0, 560.0, 460.0, 620.0)], ms
+
+
+def test_ignore_zones_drop_what_isnt_a_person(setup, tmp_path):
+    from lab.detectors.ignore import IgnoreZone, IgnoreZones
+
+    scenario, zones = setup
+    (fooled,) = run([scenario], LampDetector(), tmp_path / "a", START, zones_dir=zones, log=lambda *_: None)
+    assert fooled.tracks > 2 and fooled.tracking["MOTA"] < 1.0
+    lamp = IgnoreZones({c.name: [IgnoreZone(400, 560, 460, 620, source="drawn")] for c in scenario.cameras})
+    mcap = tmp_path / "run.mcap"
+    (fixed,) = run([scenario], LampDetector(), tmp_path / "b", START, zones_dir=zones, ignore=lamp, mcap=mcap, log=lambda *_: None)
+    assert fixed.tracks == 2 and fixed.tracking["MOTA"] == 1.0
+    assert b"/c0000001-v1/ignore" in mcap.read_bytes()
+
+
+def test_cache_names_the_detection_options():
+    from lab.detectors.views import ViewDetector
+    from tracking_zones.pipeline import detection_tag
+
+    class Cut(fx.BlobDetector):
+        threshold = 0.2
+
+    assert detection_tag(fx.BlobDetector()) == ""
+    assert detection_tag(Cut()) == "-t0.2"
+    assert detection_tag(ViewDetector(Cut(), rotations=(0, 90, 180, 270), letterbox=True)) == "-t0.2-lb-r0-90-180-270"
+
+
+def test_recording_comes_with_a_foxglove_layout(setup, tmp_path):
+    scenario, zones = setup
+    mcap = tmp_path / "run.mcap"
+    run([scenario], fx.BlobDetector(), tmp_path / "out", START, mcap=mcap, zones_dir=zones, log=lambda *_: None)
+    data = mcap.read_bytes()
+    assert b"/c0000001-v1/ground_truth" in data and b"/analytics/zones" in data
+    layout = json.loads(mcap.with_suffix(".layout.json").read_text())
+    config = layout["configById"]
+    images = [c for k, c in config.items() if k.startswith("Image!")]
+    assert sorted(c["imageMode"]["imageTopic"] for c in images) == ["/c0000001-v1/image", "/c0000002-v1/image"]
+    assert config["3D!floor"]["followTf"] == "floor"
+    plotted = [p["value"] for k, c in config.items() if k.startswith("Plot!") for p in c["paths"]]
+    assert "/analytics/zones.zones[2].queueLength" in plotted  # front-end, the checkout line
+    assert "/analytics/zones.zones[0].truthOccupancy" in plotted
+
+    def panels(node):
+        return [node] if isinstance(node, str) else panels(node["first"]) + panels(node["second"])
+
+    assert sorted(panels(layout["layout"])) == sorted(config)  # every panel placed, none missing
+
+
+def test_zone_message_lists_zones_in_order_with_the_truth_beside_them(setup):
+    from lab.perceive.store import FloorFrame
+    from tracking_zones.recording import zone_message
+    from tracking_zones.zones import load
+
+    scenario, zones_dir = setup
+    zones = load(fx.SCENE, FloorFrame.from_bounds(scenario.floor_bounds), zones_dir)
+    lab = {"entrance": {"occupancy": 1, "trafficSoFar": 1}, "front-end": {"occupancy": 2, "trafficSoFar": 2, "queueLength": 1}}
+    truth = {"front-end": {"occupancy": 3, "trafficSoFar": 3, "queueLength": 2}}
+    msg = zone_message(zones, lab, truth)
+    assert [z["id"] for z in msg["zones"]] == ["entrance", "aisle-01", "front-end"]
+    assert msg["zones"][2] == {"id": "front-end", "occupancy": 2, "trafficSoFar": 2, "queueLength": 1, "truthOccupancy": 3, "truthQueueLength": 2}
+    assert msg["zones"][1] == {"id": "aisle-01", "truthOccupancy": 0}

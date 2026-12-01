@@ -1,8 +1,10 @@
 """Exercise 2 end to end: detections -> tracks -> zones -> store KPIs as OISS ZoneMetric.
 
     frames (every camera in step)
-      -> PeopleNet person boxes per camera (lab.detectors), or a saved copy of them
-      -> boxes cast to floor points and merged across overlapping cameras (lab.perceive.occupancy)
+      -> PeopleNet Transformer v2 or PeopleNet person boxes per camera (lab.detectors), or a saved copy
+      -> boxes in a camera's ignore zones dropped (a lamp, a privacy blur), if given
+      -> boxes cast to floor points, moved by a camera's learned correction if given, and merged
+         across overlapping cameras (lab.perceive.occupancy)
       -> ByteTrack on the floor plan: one anonymous id per shopper while in view
       -> per zone and window: traffic, occupancy, dwell, and for a checkout line its
          length and wait
@@ -26,6 +28,7 @@ from pathlib import Path
 import numpy as np
 
 from lab.detectors.boxes import Detection
+from lab.detectors.ignore import IgnoreZones
 from lab.perceive.occupancy import Placement, floor_points, merge_views
 from lab.perceive.dataset import Scenario
 from lab.perceive.dataset import scenario_starts
@@ -65,7 +68,8 @@ def truth_paths(scenario: Scenario, frame: FloorFrame) -> list[TrackPath]:
 
 
 class DetectionCache:
-    """PeopleNet's boxes for one scenario, saved so tracker and zone changes rerun in seconds."""
+    """The detector's boxes for one scenario, before ignore zones, saved so tracker and zone
+    changes rerun in seconds."""
 
     def __init__(self, path: Path | None) -> None:
         self.path = path
@@ -102,6 +106,7 @@ def run(
     stride: int = 1,
     limit: int | None = None,
     placement: Placement = Placement(),
+    ignore: IgnoreZones | None = None,
     offsets=None,  # a lab.perceive.offsets.FloorOffsets
     zones_dir: Path = ZONES_DIR,
     cache_dir: Path | None = None,
@@ -135,10 +140,8 @@ def run(
             result = ScenarioResult(scenario.name)
             cache = None
             if not truth_run and cache_dir:
-                cut = getattr(source, "threshold", None)
-                tag = f"-t{cut:g}" if cut is not None else ""  # boxes saved at one cut-off don't serve another
-                cache = DetectionCache(cache_dir / f"{scenario.name}-{key}{tag}-s{stride}-n{limit or 'all'}.json.gz")
-            frames, paths = _track(scenario, start, source, frame, placement, offsets, stride, limit, cache, recorder, zones, params, result, log)
+                cache = DetectionCache(cache_dir / f"{scenario.name}-{key}{detection_tag(source)}-s{stride}-n{limit or 'all'}.json.gz")
+            frames, paths = _track(scenario, start, source, frame, placement, ignore, offsets, stride, limit, cache, recorder, zones, params, result, log)
             truth = truth_paths(scenario, frame)
             if truth_run:
                 frames = np.array(_frames_needed(scenario, stride, limit) or [], int)
@@ -173,12 +176,28 @@ def run(
     finally:
         if recorder:
             recorder.close()
+            layout = recorder.write_analytics_layout(zones)
+            log(f"Foxglove layout: {layout}")
     folder = day.write(out)
     log(f"wrote {folder}")
     return results
 
 
-def _track(scenario, start, source, frame, placement, offsets, stride, limit, cache, recorder, zones, params, result, log):
+def detection_tag(source) -> str:
+    """The detection options that change the boxes, for the cache file's name: boxes saved
+    with one cut-off, letterboxing or set of turns don't serve another."""
+    inner = getattr(source, "detector", source)  # a ViewDetector wraps the Detector
+    cut = getattr(inner, "threshold", None)
+    tag = f"-t{cut:g}" if cut is not None else ""
+    if getattr(source, "letterbox", False):
+        tag += "-lb"
+    turns = tuple(getattr(source, "rotations", (0,)))
+    if turns != (0,):
+        tag += "-r" + "-".join(str(t) for t in turns)
+    return tag
+
+
+def _track(scenario, start, source, frame, placement, ignore, offsets, stride, limit, cache, recorder, zones, params, result, log):
     """Run detection and floor tracking over the scenario. Returns (frames processed, tracks)."""
     truth_run = source == TRUTH
     cams = {c.name: c for c in scenario.cameras}
@@ -202,11 +221,13 @@ def _track(scenario, start, source, frame, placement, offsets, stride, limit, ca
         else:
             yield from scenario.frames(stride=stride, limit=limit)
 
+    gt = scenario.ground_truth
     for frame_no, images in frames_iter():
         when = start + timedelta(seconds=frame_no / scenario.fps)
+        truth_px = _truth_pixels(gt, frame_no, cams, placement) if recorder and gt is not None else {}
         if truth_run:
             for name, image in images.items():
-                recorder.frame_tracks(camera_id(name), when, image, [], outlines[name])
+                recorder.frame_tracks(camera_id(name), when, image, [], outlines[name], truth_px=truth_px.get(name))
             frames.append(frame_no)
             continue
         if cache is not None and frame_no in cache.frames:
@@ -219,6 +240,12 @@ def _track(scenario, start, source, frame, placement, offsets, stride, limit, ca
                 dets[name] = boxes
             if cache is not None:
                 cache.frames[frame_no] = dets
+        dropped = {}
+        if ignore is not None:
+            kept = {}
+            for name, boxes in dets.items():
+                kept[name], dropped[name] = ignore.split(name, boxes)
+            dets = kept
         # A box within 1% of the frame edge holds only part of a person; merge_views joins it to
         # the nearest whole one instead of counting it as someone else (lab.perceive.occupancy).
         people = merge_views(floor_points(dets, cams, frame, placement, offsets=offsets))
@@ -230,7 +257,16 @@ def _track(scenario, start, source, frame, placement, offsets, stride, limit, ca
                 boxes = np.array([[d.x1, d.y1, d.x2, d.y2] for d in persons]).reshape(-1, 4)
                 outs = per_cam[name].update(frame_no, boxes_to_measurements(boxes), np.array([d.score for d in persons]))
                 labeled = [(o.track_id, boxes[o.detection], o.score) for o in outs]
-                recorder.frame_tracks(camera_id(name), when, image, labeled, outlines[name])
+                recorder.frame_tracks(
+                    camera_id(name),
+                    when,
+                    image,
+                    labeled,
+                    outlines[name],
+                    truth_px=truth_px.get(name),
+                    ignore_zones=[(z.x1, z.y1, z.x2, z.y2) for z in ignore.for_camera(name)] if ignore else None,
+                    dropped=len(dropped.get(name, [])),
+                )
         frames.append(frame_no)
         if len(frames) % 50 == 0:
             log(f"  frame {frame_no}: {len(people)} people, {len([t for t in tracker.tracks if t.state == 'confirmed'])} tracked")
@@ -240,14 +276,28 @@ def _track(scenario, start, source, frame, placement, offsets, stride, limit, ca
     return np.array(frames, int), paths
 
 
+def _truth_pixels(gt, frame_no: int, cams: dict, placement: Placement) -> dict[str, np.ndarray]:
+    """Per camera, where the ground truth puts each shopper at the anchor's height, in pixels."""
+    world = gt.at(frame_no)
+    if world is None or not len(world):
+        return {}
+    pts3 = np.column_stack([world, np.full(len(world), placement.height)])
+    out = {}
+    for name, cam in cams.items():
+        px = cam.project(pts3)
+        out[name] = px[cam.in_image(px)]
+    return out
+
+
 def _record_floor(recorder: AnalyticsRecorder, lab: ZoneAnalytics, oracle: ZoneAnalytics | None, zones: StoreZones, frame: FloorFrame, records: list[dict]) -> None:
     every = max(1, int(round(1.0 / lab.frame_seconds)))  # the heatmap about once a second
     for i, f in enumerate(lab.frames):
         when = lab.time_of(int(f))
-        truth = None
+        truth = truth_zones = None
         if oracle is not None:
             truth = oracle.xy[oracle.present[:, i], i]
-        recorder.floor(when, zones, lab.frame_state(i), truth)
+            truth_zones = oracle.frame_state(i)["zones"]
+        recorder.floor(when, zones, lab.frame_state(i), truth, truth_zones)
         if i % every == 0 or i == len(lab.frames) - 1:
             grid = occupancy_grid(lab.xy[:, : i + 1], lab.present[:, : i + 1], frame.width, frame.depth, lab.frame_seconds, CELL)
             recorder.heatmap(when, grid, CELL)

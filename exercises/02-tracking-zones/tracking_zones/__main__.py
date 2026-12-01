@@ -9,7 +9,9 @@ from pathlib import Path
 
 import numpy as np
 
+from lab.detectors.ignore import IgnoreZones
 from lab.detectors.models import SPECS, Detector
+from lab.detectors.views import parse_rotations, with_views
 from lab.perceive.occupancy import Placement
 from lab.perceive.offsets import FloorOffsets
 from lab.perceive.dataset import Scenario
@@ -21,7 +23,7 @@ from .pipeline import TRUTH, run, truth_paths
 from .tracker import TrackerParams
 from .zones import ZONES_DIR, load, zones_path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
 DATA = ROOT / "data" / "perceive"
 DEFAULT_START = "2026-11-17T09:00:00-08:00"
 
@@ -41,7 +43,10 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--model", choices=sorted(SPECS), default="peoplenet", help="the person detector; peoplenet-transformer is recommended")
     r.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu", help="coreml on a Mac")
     r.add_argument("--threshold", type=float, help="person score cut-off (the model's own by default)")
+    r.add_argument("--letterbox", action="store_true", help="pad frames to the model's shape instead of stretching them")
+    r.add_argument("--rotations", type=parse_rotations, default=(0,), help="also detect on turned frames, such as 0,90,180,270")
     r.add_argument("--truth", action="store_true", help="use the dataset's own tracks instead of a detector and the tracker")
+    r.add_argument("--ignore", type=Path, help="drop person boxes in this file's ignore zones (from exercise 1's ignore command)")
     r.add_argument("--offsets", type=Path, help="move each camera's floor points by the steps in this file (from exercise 1's align command)")
     r.add_argument("--data", type=Path, default=DATA)
     r.add_argument("--zones-dir", type=Path, default=ZONES_DIR)
@@ -52,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--limit", type=int, help="stop after this many frames per scenario")
     r.add_argument("--window", type=int, default=1, help="ZoneMetric window in minutes")
     r.add_argument("--anchor", choices=["center", "bottom"], default="center")
-    r.add_argument("--height", type=float, default=0.9)
+    r.add_argument("--height", type=float, default=0.9, help="meters above the floor the anchor is taken to be")
     r.add_argument("--gate", type=float, default=1.0, help="meters a shopper may move between frames and keep a track")
     r.add_argument("--max-lost", type=float, default=2.0, help="seconds a track coasts unseen before it ends")
     r.add_argument("--no-cache", action="store_true", help="run the detector even if its boxes were saved")
@@ -113,7 +118,12 @@ def _run(args) -> int:
         source, key = TRUTH, TRUTH
         print("source: the dataset's ground-truth tracks")
     else:
-        source, key = Detector(SPECS[args.model], args.provider, threshold=args.threshold), args.model
+        source = with_views(
+            Detector(SPECS[args.model], args.provider, threshold=args.threshold),
+            letterbox=args.letterbox,
+            rotations=args.rotations,
+        )
+        key = args.model
         print(f"{source.spec.name} on {', '.join(source.providers)}")
     fps = scenarios[0].fps
     params = TrackerParams(first_gate=args.gate, max_lost=int(round(args.max_lost * fps)))
@@ -129,6 +139,7 @@ def _run(args) -> int:
             stride=args.stride,
             limit=args.limit,
             placement=Placement(args.anchor, args.height),
+            ignore=IgnoreZones.load(args.ignore) if args.ignore and not args.truth else None,
             offsets=FloorOffsets.load(args.offsets) if args.offsets else None,
             zones_dir=args.zones_dir,
             cache_dir=None if args.no_cache else ROOT / "out" / "cache",
