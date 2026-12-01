@@ -19,7 +19,7 @@ back the report described at the end.
 
 ## The machine
 
-Debian, two GeForce GTX 1070 Ti (8 GB each) and one GeForce GTX 1060 (6 GB). These are Pascal cards
+Debian, two GeForce GTX 1070 Ti (8 GB each) and one GeForce GTX 1060 (3 GB). These are Pascal cards
 (compute capability 6.1), which shapes every choice below:
 
 - NVIDIA's own Cosmos container (NIM) won't run here: it needs one card with at least 23.1 GiB and compute
@@ -29,7 +29,10 @@ Debian, two GeForce GTX 1070 Ti (8 GB each) and one GeForce GTX 1060 (6 GB). The
   Reasoner's language and vision parts (Qwen3-VL architecture), not the video generator. Its card shows it
   working on a 12 GB RTX 5070 with Q4_K_M, the f16 vision projector and `-c 8192`. It is unofficial and
   nobody has reported it on Pascal yet.
-- Use one 1070 Ti first. Split across both 1070 Tis only if it won't fit. Leave the 1060 out.
+- Use one 1070 Ti first. Split across both 1070 Tis only if it won't fit.
+- Leave the 1060 out of every run. With 3 GB it can't hold the 4-bit model (about 5 GB) or even a useful share
+  of it, and llama.cpp splits layers by default across every card it can see, so a run that can see the 1060
+  may fail or slow down. Always set `CUDA_VISIBLE_DEVICES` to the 1070 Tis only, as the commands below do.
 - Avoid the Hugging Face Transformers plus bitsandbytes route here: Pascal has no bf16, and recent PyTorch
   releases have been dropping Pascal builds.
 
@@ -52,7 +55,8 @@ df -h ~
 gcc --version | head -1; cmake --version | head -1; git --version; python3 --version
 ```
 
-You need about 20 GB free on disk and a working `nvidia-smi` that lists all three cards.
+You need about 20 GB free on disk and a working `nvidia-smi` that lists all three cards. The 1060 should
+show about 3 GB (3072 MiB) of memory; note its index so you can keep it out.
 
 ## 2. Driver and CUDA
 
@@ -98,7 +102,7 @@ Get Q8_0 (about 8.8 GB) only for the optional run in step 7.
 
 ## 5. Start the server on one 1070 Ti
 
-Find the index of a 1070 Ti in `nvidia-smi -L`, then:
+Find the index of a 1070 Ti in `nvidia-smi -L` (not the 1060), then:
 
 ```sh
 cd ~/cosmos-check
@@ -115,7 +119,7 @@ If it runs out of memory, try these in order and note which one worked:
 
 1. `-c 4096`
 2. add `--no-mmproj-offload` to keep the vision projector on the CPU
-3. both 1070 Tis: `CUDA_VISIBLE_DEVICES=<a>,<b>` and add `--tensor-split 1,1`
+3. both 1070 Tis: `CUDA_VISIBLE_DEVICES=<a>,<b>` and add `--tensor-split 1,1` (still not the 1060)
 
 If it says the architecture is unknown, llama.cpp is too old: pull and rebuild.
 
@@ -146,7 +150,8 @@ may be running out of tokens while it reasons, so try `--max-tokens 4096`.
 
 ## 7. Optional: 8-bit across both 1070 Tis
 
-If the 4-bit runs worked, run Q8_0 split across both 1070 Tis with `--tensor-split 1,1` and score it as
+If the 4-bit runs worked, run Q8_0 split across both 1070 Tis with `CUDA_VISIBLE_DEVICES=<a>,<b>` and
+`--tensor-split 1,1`, leaving the 1060 out, and score it as
 `q8-2x1070ti`, to see whether the 4-bit build lost accuracy.
 
 ## What to report back
