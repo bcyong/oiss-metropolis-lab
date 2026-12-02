@@ -129,7 +129,7 @@ def run(
     model = TRUTH_MODEL if truth_run else source.spec.provenance
     key = TRUTH if truth_run else source.spec.key
     device = "ground-truth-analytics" if truth_run else "store-analytics"
-    recorder = AnalyticsRecorder(mcap) if mcap else None
+    recorder = None
     reports = out / "reports"
     reports.mkdir(parents=True, exist_ok=True)
 
@@ -138,6 +138,8 @@ def run(
         for scenario, start in zip(scenarios, scenario_starts(day_start, scenarios)):
             log(f"{scenario.name}: {len(scenario.cameras)} cameras from {start:%H:%M}")
             result = ScenarioResult(scenario.name)
+            if mcap:
+                recorder = AnalyticsRecorder(recording_path(mcap, scenario.name))
             cache = None
             if not truth_run and cache_dir:
                 cache = DetectionCache(cache_dir / f"{scenario.name}-{key}{detection_tag(source)}-s{stride}-n{limit or 'all'}.json.gz")
@@ -155,7 +157,7 @@ def run(
                 if publisher:
                     publisher.publish(rec)
 
-            base = reports / f"{scenario.name}-{key}"
+            base = reports / scenario.name
             oracle = None
             if truth and not truth_run:
                 oracle = ZoneAnalytics(zones, frames, start, scenario.fps, truth)
@@ -172,15 +174,31 @@ def run(
             )
             if recorder:
                 _record_floor(recorder, lab, oracle, zones, frame, result.records)
+                _close(recorder, zones, log)
+                recorder = None
             results.append(result)
     finally:
         if recorder:
-            recorder.close()
-            layout = recorder.write_analytics_layout(zones)
-            log(f"Foxglove layout: {layout}")
-    folder = day.write(out)
-    log(f"wrote {folder}")
+            _close(recorder, zones, log)
+    folder = day.write(out / "oiss")
+    log(f"OISS records: {folder}")
     return results
+
+
+def recording_path(mcap: Path, scenario: str) -> Path:
+    """One recording per testcase, so each file covers only its own clip, with no gap where the
+    lab day moves to the next one. mcap is a folder: <folder>/<testcase>.mcap. A file name
+    ending in .mcap also works: out/analytics.mcap becomes out/analytics-<testcase>.mcap."""
+    mcap = Path(mcap)
+    if mcap.suffix == ".mcap":
+        return mcap.with_name(f"{mcap.stem}-{scenario}.mcap")
+    return mcap / f"{scenario}.mcap"
+
+
+def _close(recorder: AnalyticsRecorder, zones: StoreZones, log) -> None:
+    recorder.close()
+    layout = recorder.write_analytics_layout(zones)
+    log(f"recording: {recorder.path}, Foxglove layout: {layout}")
 
 
 def detection_tag(source) -> str:

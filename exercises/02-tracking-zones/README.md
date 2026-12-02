@@ -28,7 +28,7 @@ counterpart.
 
 1. **Detect.** The same models, options and settings as exercise 1, from the shared `lab/detectors`.
    PeopleNet Transformer v2 on Core ML is the recommended detector, and exercise 1's ignore zones,
-   letterboxing and rotations work here too. The boxes for each testcase are saved to `out/cache/`, so
+   letterboxing and rotations work here too. The boxes for each testcase are saved to `out/02-tracking-zones/cache/`, so
    when you change the zones or the tracker, the next run skips the model and takes seconds.
 2. **Place.** Each box becomes a point on the floor plan through its camera's calibration, and points
    from overlapping cameras within 0.6 m merge into one person. A box within 1% of the frame's edge
@@ -73,7 +73,8 @@ with tracking: it reports the same `ZoneMetric` records as exercise 1, with traf
 checkout line added.
 
 Each run writes one OISS store day for the lab's made-up store, `lab-tracking`, under
-`out/analytics-<model>/lab-tracking/<date>/`, or `out/analytics-truth/` for a ground-truth run:
+`out/02-tracking-zones/<model>/oiss/lab-tracking/<date>/`, or `out/02-tracking-zones/truth/oiss/`
+for a ground-truth run:
 
 - **`store-layout.json`:** one `StoreLayout` record, the floor plan in meters, with each camera's
   position and the zones from this exercise's zones file.
@@ -197,13 +198,13 @@ floor with every ground-truth track on it:
 uv run python -m tracking_zones plan 006_site03_tracks 007_site03_sparse_tracks
 ```
 
-It writes `out/plan/<scene>.png` and prints the scene key, the floor size and where the zones file
+It writes `out/02-tracking-zones/plan/<scene>.png` and prints the scene key, the floor size and where the zones file
 goes. In the picture, gray lines are where shoppers walked, green dots where a track began and red
 dots where it ended. Doorways show up as clusters of green and red at the edge of the tracked area.
 Cameras are the triangles. The floor is in meters with the origin at the southwest corner, x east and
 y north, as OISS requires.
 
-If there's no zones file yet, `plan` also writes a starter, `out/plan/<scene>.zones.json`, with an
+If there's no zones file yet, `plan` also writes a starter, `out/02-tracking-zones/plan/<scene>.zones.json`, with an
 entrance, two aisles and a front end. Its positions are placeholders. Move them to match the picture
 and copy it to this exercise's `zones/<scene>.zones.json`. The file has three parts:
 
@@ -226,12 +227,12 @@ uv run python -m tracking_zones run 006_site03_tracks 007_site03_sparse_tracks -
 
 This uses the dataset's own tracks in place of detection and tracking, so it needs no model and runs
 in seconds. It shows what the KPIs are when tracking is perfect, and whether the zones are where you
-meant them. Output goes to `out/analytics-truth/`.
+meant them. Output goes to `out/02-tracking-zones/truth/`.
 
 ### 5. Run a short check
 
 ```sh
-uv run python -m tracking_zones run 007_site03_sparse_tracks --model peoplenet-transformer --provider coreml --limit 60 --mcap out/analytics-short.mcap
+uv run python -m tracking_zones run 007_site03_sparse_tracks --model peoplenet-transformer --provider coreml --limit 60 --mcap
 ```
 
 This runs the first 60 frames of one testcase, six images per frame. It ends with a line giving the
@@ -240,31 +241,44 @@ frames, tracks, records, milliseconds per image, MOTA, IDF1 and each KPI's error
 ### 6. Run both testcases in full
 
 ```sh
-uv run python -m tracking_zones run 006_site03_tracks 007_site03_sparse_tracks --model peoplenet-transformer --provider coreml --mcap out/analytics.mcap
+uv run python -m tracking_zones run 006_site03_tracks 007_site03_sparse_tracks --model peoplenet-transformer --provider coreml --mcap
 ```
 
 Every frame of both clips goes through the model, so the first full run is slow. Later runs with the
 same testcases, model, detection options, `--stride` and `--limit` read the saved boxes and take
 seconds. `--no-cache` runs the model anyway. As in exercise 1, the two testcases are laid out on one
-lab day, 2026-11-17, one after the other from 9:00 AM Pacific. Output goes to
-`out/analytics-peoplenet-transformer/`:
+lab day, 2026-11-17, one after the other from 9:00 AM Pacific. Everything the run writes goes in
+one folder per model, as in exercise 1, `out/02-tracking-zones/peoplenet-transformer/`:
 
-- `lab-tracking/2026-11-17/`: the OISS store day, with `store-layout.json`, `zone-metrics.jsonl` and
-  `manifest.json`.
-- `reports/<testcase>-peoplenet-transformer.md`: the tracking score and the KPI error table against
-  the ground truth.
-- `reports/<testcase>-peoplenet-transformer-heatmap.png`: seconds of presence per 25 cm floor cell.
+```text
+out/02-tracking-zones/peoplenet-transformer/
+  oiss/                         the OISS data
+    index.json                  the store days in this folder
+    lab-tracking/2026-11-17/    one store day: store-layout.json, zone-metrics.jsonl, manifest.json
+  mcap/                         the Foxglove recordings, one per testcase
+    006_site03_tracks.mcap        with 006_site03_tracks.layout.json beside it
+    007_site03_sparse_tracks.mcap with 007_site03_sparse_tracks.layout.json beside it
+  reports/                      per testcase: <testcase>.md, the tracking score and KPI error
+                                table against the ground truth, with .json beside it, and
+                                <testcase>-heatmap.png, seconds of presence per 25 cm floor cell
+```
+
+Each recording covers only its own clip. `--mcap` with a folder after it records there instead, and
+`--out` moves the whole folder. The saved boxes are shared by every model's folder, in
+`out/02-tracking-zones/cache/`.
 
 The records were validated as they were written. To check them again with the OISS validator:
 
 ```sh
-uv run oiss-validate out/analytics-peoplenet-transformer/lab-tracking/2026-11-17/store-layout.json out/analytics-peoplenet-transformer/lab-tracking/2026-11-17/*.jsonl
+uv run oiss-validate out/02-tracking-zones/peoplenet-transformer/oiss/lab-tracking/2026-11-17/store-layout.json out/02-tracking-zones/peoplenet-transformer/oiss/lab-tracking/2026-11-17/*.jsonl
 ```
 
 ### 7. Look at it in Foxglove
 
-Open `out/analytics.mcap` in Foxglove. Then import the layout the run wrote beside it,
-`out/analytics.layout.json`, from the Layouts menu (import from file). The run builds the layout from
+Each testcase has its own recording in `out/02-tracking-zones/peoplenet-transformer/mcap/`, so the
+short check in step 5 gives `007_site03_sparse_tracks.mcap` there. Open one in Foxglove. Then import
+the layout the run wrote beside it, such as `007_site03_sparse_tracks.layout.json`, from the Layouts
+menu (import from file). The run builds the layout from
 the cameras and zones in the recording:
 
 - **Cameras:** one image panel per camera. Each tracked person's box is labeled with their track ID
@@ -292,7 +306,8 @@ ground truth's beside them) and `/oiss/zone_metrics`.
 | `--limit N` | whole clip | stop after N frames per testcase |
 | `--stride N` | 1 | use every Nth frame |
 | `--threshold` | the model's own | person score cut-off (0.5 for the transformer, 0.4 for PeopleNet) |
-| `--mcap PATH` | none | also write a Foxglove recording and its layout |
+| `--mcap [FOLDER]` | none | also write a Foxglove recording and its layout per testcase, to `mcap/` in the output folder or the folder given |
+| `--out FOLDER` | `out/02-tracking-zones/<model>` | where the run writes everything (`out/02-tracking-zones/truth` with `--truth`) |
 | `--ignore PATH` | none | drop boxes in ignore zones learned by exercise 1's `ignore` command |
 | `--offsets PATH` | none | move a camera's floor points by a correction learned by exercise 1's `align` command |
 | `--gate` | 1.0 | meters a shopper may move between frames and keep their track |

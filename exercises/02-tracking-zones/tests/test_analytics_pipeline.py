@@ -10,7 +10,7 @@ import pytest
 from lab.detectors.boxes import Detection
 
 from tracking_zones.__main__ import main
-from tracking_zones.pipeline import TRUTH, run
+from tracking_zones.pipeline import TRUTH, recording_path, run
 from lab.perceive.dataset import Scenario
 from lab.oiss import check
 
@@ -46,7 +46,7 @@ def setup(tmp_path):
 
 
 def metrics(out):
-    lines = (out / "lab-tracking" / "2026-11-17" / "zone-metrics.jsonl").read_text().splitlines()
+    lines = (out / "oiss" / "lab-tracking" / "2026-11-17" / "zone-metrics.jsonl").read_text().splitlines()
     recs = [json.loads(line) for line in lines]
     for r in recs:
         check(r)
@@ -55,7 +55,8 @@ def metrics(out):
 
 def test_run_tracks_scores_and_writes_valid_zone_metrics(setup, tmp_path):
     scenario, zones = setup
-    out, mcap, cache = tmp_path / "out", tmp_path / "run.mcap", tmp_path / "cache"
+    out, cache = tmp_path / "out", tmp_path / "cache"
+    mcap = out / "mcap"
     (res,) = run([scenario], fx.BlobDetector(), out, START, mcap=mcap, zones_dir=zones, cache_dir=cache, log=lambda *_: None)
     assert res.frames == fx.FRAMES and res.tracks == 2
 
@@ -64,16 +65,22 @@ def test_run_tracks_scores_and_writes_valid_zone_metrics(setup, tmp_path):
     assert m["aisle-01"]["traffic"] == 1
     assert m["front-end"] == pytest.approx({"traffic": 1, "avgOccupancy": 0.67, "peakOccupancy": 1, "avgDwellSeconds": 1.3, "queueLength": 1}, abs=0.01)
     assert all(r["data"]["provenance"]["model"]["name"] == "Blob finder" for r in recs)
-    layout = json.loads((out / "lab-tracking" / "2026-11-17" / "store-layout.json").read_text())
+    layout = json.loads((out / "oiss" / "lab-tracking" / "2026-11-17" / "store-layout.json").read_text())
     assert [z["id"] for z in layout["data"]["zones"]] == ["entrance", "aisle-01", "front-end"]
 
     assert res.tracking["MOTA"] == 1.0 and res.tracking["IDF1"] == 1.0
     assert res.kpis["meanAbsoluteError"]["traffic"] == 0
     assert res.kpis["meanAbsoluteError"]["queueLength"] == 0
-    report = out / "reports" / f"{fx.CASE}-test-blobs"
+    # everything in one folder, as in exercise 1: oiss/ for the store day, reports/ for scores
+    # and heatmaps, mcap/ for one recording per testcase
+    assert {p.name for p in out.iterdir()} == {"oiss", "reports", "mcap"}
+    report = out / "reports" / fx.CASE
     assert report.with_suffix(".md").read_text().startswith("# ")
-    assert (out / "reports" / f"{fx.CASE}-test-blobs-heatmap.png").stat().st_size > 1000
-    data = mcap.read_bytes()
+    assert (out / "reports" / f"{fx.CASE}-heatmap.png").stat().st_size > 1000
+    recording = mcap / f"{fx.CASE}.mcap"
+    assert recording_path(mcap, fx.CASE) == recording
+    assert recording.with_suffix(".layout.json").exists()
+    data = recording.read_bytes()
     assert b"/floor/scene" in data and b"/floor/heatmap" in data and b"/c0000001-v1/tracks" in data
 
     # The boxes were saved, so a rerun with a new zone layout skips the detector entirely.
@@ -106,7 +113,15 @@ def test_cli_plan_and_run(setup, tmp_path, capsys):
     assert "queues" in json.loads((tmp_path / "plan" / f"{fx.SCENE}.zones.json").read_text())
     out = tmp_path / "cli"
     assert main(["run", fx.CASE, "--truth", "--data", str(data), "--zones-dir", str(zones), "--out", str(out)]) == 0
-    assert "traffic" in (out / "lab-tracking" / "2026-11-17" / "zone-metrics.jsonl").read_text()
+    assert "traffic" in (out / "oiss" / "lab-tracking" / "2026-11-17" / "zone-metrics.jsonl").read_text()
+    assert main(["run", fx.CASE, "--truth", "--data", str(data), "--zones-dir", str(zones), "--out", str(out), "--mcap"]) == 0
+    assert (out / "mcap" / f"{fx.CASE}.mcap").exists()  # --mcap with no folder records to <out>/mcap
+
+
+def test_a_recording_file_name_gets_the_testcase_added():
+    from pathlib import Path
+
+    assert recording_path(Path("out/analytics.mcap"), fx.CASE) == Path(f"out/analytics-{fx.CASE}.mcap")
 
 
 def test_offsets_move_each_cameras_floor_points(setup, tmp_path):
@@ -141,10 +156,10 @@ def test_ignore_zones_drop_what_isnt_a_person(setup, tmp_path):
     (fooled,) = run([scenario], LampDetector(), tmp_path / "a", START, zones_dir=zones, log=lambda *_: None)
     assert fooled.tracks > 2 and fooled.tracking["MOTA"] < 1.0
     lamp = IgnoreZones({c.name: [IgnoreZone(400, 560, 460, 620, source="drawn")] for c in scenario.cameras})
-    mcap = tmp_path / "run.mcap"
+    mcap = tmp_path / "rec"
     (fixed,) = run([scenario], LampDetector(), tmp_path / "b", START, zones_dir=zones, ignore=lamp, mcap=mcap, log=lambda *_: None)
     assert fixed.tracks == 2 and fixed.tracking["MOTA"] == 1.0
-    assert b"/c0000001-v1/ignore" in mcap.read_bytes()
+    assert b"/c0000001-v1/ignore" in (mcap / f"{fx.CASE}.mcap").read_bytes()
 
 
 def test_cache_names_the_detection_options():
@@ -161,11 +176,12 @@ def test_cache_names_the_detection_options():
 
 def test_recording_comes_with_a_foxglove_layout(setup, tmp_path):
     scenario, zones = setup
-    mcap = tmp_path / "run.mcap"
+    mcap = tmp_path / "run.mcap"  # a file name still works: one file per testcase beside it
     run([scenario], fx.BlobDetector(), tmp_path / "out", START, mcap=mcap, zones_dir=zones, log=lambda *_: None)
-    data = mcap.read_bytes()
+    recording = tmp_path / f"run-{fx.CASE}.mcap"
+    data = recording.read_bytes()
     assert b"/c0000001-v1/ground_truth" in data and b"/analytics/zones" in data
-    layout = json.loads(mcap.with_suffix(".layout.json").read_text())
+    layout = json.loads(recording.with_suffix(".layout.json").read_text())
     config = layout["configById"]
     images = [c for k, c in config.items() if k.startswith("Image!")]
     assert sorted(c["imageMode"]["imageTopic"] for c in images) == ["/c0000001-v1/image", "/c0000002-v1/image"]
