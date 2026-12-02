@@ -12,6 +12,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from lab.detectors.models import PROVIDER_HELP, ProviderUnavailable, provider_arg
+
 from .appearance import ColorHistogram, ReIDNet, describe, read_frames
 from .fusion import Settings
 from .pipeline import Options, run, write
@@ -52,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--cameras", type=int, nargs="*", help="camera ids (default: every camera fetched)")
     r.add_argument("--seconds", type=float, help="only the first N seconds of the scene")
     r.add_argument("--appearance", choices=["reid", "color", "none"], default="reid")
-    r.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
+    r.add_argument("--provider", type=provider_arg, default="cpu", help=PROVIDER_HELP)
     r.add_argument("--model", type=Path, help="a ReIdentificationNet .onnx (default: models/reidentificationnet)")
     r.add_argument("--detections", type=Path, help="a detector's boxes as JSONL (default: oracle boxes from the ground truth)")
     r.add_argument("--stride", type=int, default=1, help="use every Nth frame")
@@ -66,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     try:
         return _run(args)
-    except (FileNotFoundError, ValueError) as e:
+    except (FileNotFoundError, ValueError, ProviderUnavailable) as e:
         print(f"error: {e}")
         return 2
 

@@ -7,6 +7,8 @@ import sys
 from dataclasses import fields
 from pathlib import Path
 
+from lab.detectors.models import PROVIDER_HELP, provider_arg
+
 from . import intel, poselift, retailaction
 
 ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
@@ -51,9 +53,15 @@ def cmd_verify(args: argparse.Namespace) -> int:
     if not candidates:
         print("No clips found. Run the fetch scripts first (see exercises/05-lp-verify/README.md).", file=sys.stderr)
         return 1
+    from lab.detectors.models import ProviderUnavailable
+
     from .faces import FaceDetector
 
-    detector = FaceDetector(args.provider, Path(args.model) if args.model else None)
+    try:
+        detector = FaceDetector(args.provider, Path(args.model) if args.model else None)
+    except (FileNotFoundError, ProviderUnavailable) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     checker = Checker(OUT / "cache" / "vlm", args.vlm_model, args.vlm)
     out = Path(args.out) if args.out else OUT / checker.folder
     print(f"{len(candidates)} candidates; faces blurred with {detector.name}; verdicts from {checker.name} ({args.vlm})")
@@ -121,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--vlm", choices=["live", "replay", "off"], default="live")
     v.add_argument("--vlm-model", default=None, help="default: $NVIDIA_VISION_MODEL or Nemotron 3 Nano Omni")
     v.add_argument("--model", default=None, help="PeopleNet .onnx (default: the first under models/peoplenet/)")
-    v.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
+    v.add_argument("--provider", type=provider_arg, default="cpu", help=PROVIDER_HELP)
     v.add_argument("--mcap", nargs="?", const=RECORD, default=None, help="also record for Foxglove, with a layout beside it, to <out>/mcap or the folder given")
     v.add_argument("--out", default=None, help="default out/05-lp-verify/<vlm>: the VLM model's name, or no-vlm with --vlm off")
     v.set_defaults(fn=cmd_verify)

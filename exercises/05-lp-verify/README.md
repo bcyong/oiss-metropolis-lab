@@ -134,6 +134,9 @@ And the full run, with a Foxglove recording:
 uv run python -m lp_verify verify --provider coreml --mcap
 ```
 
+On Linux with an NVIDIA GPU, PeopleNet runs with `--provider cuda` instead, after the CUDA setup in
+the main README.
+
 Answers are cached in `out/05-lp-verify/cache/vlm/`, so a rerun is free. `--vlm replay` uses only the
 cache and `--vlm off` skips the VLM to show the trigger alone. `--blur people` blurs whole people
 instead of faces and heads.
