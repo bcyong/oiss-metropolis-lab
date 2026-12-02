@@ -2,9 +2,9 @@
 
 - **Goal:** give each shopper one anonymous track across several cameras on the floor plan, scored with
   HOTA as the AI City Challenge scores it, and publish the tracks as OISS `ShopperPath` records.
-- **Key technologies:** NVIDIA ReIdentificationNet, a TAO pretrained model from the NGC catalog, matches
-  shoppers across cameras by appearance. The footage is NVIDIA PhysicalAI-SmartSpaces, rendered in
-  NVIDIA Omniverse.
+- **Key technologies:** [NVIDIA ReIdentificationNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/reidentificationnet), a TAO pretrained model from the NGC catalog, matches
+  shoppers across cameras by appearance. The footage is [NVIDIA PhysicalAI-SmartSpaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces), synthetic
+  scenes generated with [NVIDIA Omniverse](https://docs.nvidia.com/omniverse/).
 - **Metropolis counterpart:** the Multi-Camera Tracking microservice and the multi-view tracking in the
   Video Search and Summarization (VSS) blueprint.
 - **Other libraries:** ONNX Runtime (Core ML or CUDA), OpenCV, NumPy for the geometry, fusion and HOTA,

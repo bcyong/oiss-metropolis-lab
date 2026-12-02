@@ -2,7 +2,7 @@
 
 - **Goal:** count the shoppers in each store zone from ceiling cameras, and publish the counts as OISS
   `ZoneMetric` foot-traffic records, scored against a public dataset's hand-labeled shopper positions.
-- **Key technologies:** NVIDIA PeopleNet Transformer v2 and NVIDIA PeopleNet, TAO pretrained person
+- **Key technologies:** [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2) and [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), TAO pretrained person
   detectors from the NGC catalog.
 - **Metropolis counterpart:** a DeepStream pipeline with `nvinfer` and `nvdsanalytics`, mapped step by step in
   [What DeepStream would do](#what-deepstream-would-do).

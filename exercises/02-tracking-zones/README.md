@@ -2,7 +2,7 @@
 
 - **Goal:** follow each shopper across the store floor and turn the tracks into the numbers a store manager
   acts on (traffic, dwell time by zone, checkout queue length and wait), published as OISS `ZoneMetric` records.
-- **Key technologies:** NVIDIA PeopleNet Transformer v2 and NVIDIA PeopleNet, TAO pretrained person
+- **Key technologies:** [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2) and [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), TAO pretrained person
   detectors from the NGC catalog, shared with exercise 1.
 - **Metropolis counterpart:** DeepStream's `nvtracker`, `nvdsanalytics` and `nvmsgbroker`, and the Occupancy
   Analytics reference workflow, mapped in [What DeepStream would do](#what-deepstream-would-do).
