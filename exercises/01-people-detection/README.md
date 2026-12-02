@@ -7,8 +7,8 @@ window, the average and peak number of people. A store-analytics vendor sends a
 retailer this foot-traffic feed today. Here the feed is built from a public dataset of real store
 video and scored against that dataset's hand-labeled shopper positions.
 
-It runs on a Mac. The models run on ONNX Runtime with Apple's Core ML, not on an NVIDIA GPU, so
-no DeepStream or TensorRT is needed. [What DeepStream would do](#what-deepstream-would-do) maps
+It runs on a Mac with Apple's Core ML, or on Linux with an NVIDIA GPU through CUDA. Either way the
+models run on ONNX Runtime, so no DeepStream or TensorRT is needed. [What DeepStream would do](#what-deepstream-would-do) maps
 each step to its Metropolis counterpart.
 
 ## What happens
@@ -16,7 +16,7 @@ each step to its Metropolis counterpart.
 ```text
 6 ceiling stereo cameras, 15 fps (Perceive multiview retail tracking, store site 3)
   1. read     left sensor of each camera, all six frames in step
-  2. detect   PeopleNet Transformer v2 (or PeopleNet) on ONNX Runtime + Core ML -> person boxes
+  2. detect   PeopleNet Transformer v2 (or PeopleNet) on ONNX Runtime + Core ML or CUDA -> person boxes
   3. place    each box cast to the floor plan through its camera's calibration
   4. merge    the same shopper seen by several cameras becomes one person
   5. count    people in each zone, every frame
@@ -126,7 +126,7 @@ made up, and the window is two seconds long because a 30-frame run is two second
 | Part | What | Where |
 |---|---|---|
 | Detectors | NVIDIA PeopleNet Transformer v2 (`deployable_v1.0`) and PeopleNet (`deployable_quantized_onnx_v2.6.3`), TAO pretrained models from NGC | `lab/detectors/` |
-| Inference | ONNX Runtime, with the Core ML execution provider on Apple silicon (ML Program format, all compute units) and CPU or CUDA elsewhere | `lab/detectors/models.py` |
+| Inference | ONNX Runtime, with the Core ML execution provider on Apple silicon (ML Program format, all compute units), the CUDA execution provider on an NVIDIA GPU, or the CPU | `lab/detectors/models.py` |
 | Model rewrite | The `onnx` package, which turns the transformer's TensorRT attention plugin into GridSample operators so any ONNX runtime can run it | `lab/detectors/portable.py` |
 | Video and math | OpenCV (decoding and resizing), NumPy (camera geometry, merging, counting) | `lab/perceive/` |
 | Data | Perceive multiview retail tracking dataset on Hugging Face, via `huggingface_hub` | `lab/perceive/fetch.py` |
@@ -182,7 +182,8 @@ uv run python -m lab.detectors inspect peoplenet-transformer
   original, which the lab loads from then on. It runs the new model once before saving it. Add
   `--force` to redo it.
 - `inspect` prints the model's input and output tensors, its labels and the execution providers
-  ONNX Runtime has on your machine. On a Mac, `CoreMLExecutionProvider` should be listed.
+  ONNX Runtime has on your machine. On a Mac, `CoreMLExecutionProvider` should be listed, and on an
+  NVIDIA GPU after `uv sync --extra cuda`, `CUDAExecutionProvider`.
 
 ### 3. Run a short check
 
@@ -196,6 +197,9 @@ Apple silicon Mac and ends with a line like:
 ```text
 007_site03_sparse_tracks: 30 frames, 1 ZoneMetric records, 258.3 ms per image, F1 0.794, count MAE sales-floor 0.7
 ```
+
+On an NVIDIA GPU, use `--provider cuda` instead, or `cuda:1` for the second GPU `nvidia-smi` lists.
+On a GTX 1070 it takes about 370 ms per image.
 
 ### 4. Run both testcases in full
 
@@ -266,7 +270,7 @@ isn't in the tracks, and the lab's boxes on them count against its precision.
 | Option | Default | What it does |
 |---|---|---|
 | `--model` | `peoplenet` | `peoplenet-transformer` or `peoplenet` |
-| `--provider` | `cpu` | `coreml` on a Mac, `cuda` with an NVIDIA GPU |
+| `--provider` | `cpu` | `coreml` on a Mac; `cuda`, or `cuda:<gpu>` to pick one, on an NVIDIA GPU |
 | `--limit N` | whole clip | stop after N frames per testcase |
 | `--stride N` | 1 | use every Nth frame |
 | `--window SECONDS` | 60 | how long each `ZoneMetric` covers; must divide an hour, such as 10, 30 or 60 |
@@ -281,7 +285,7 @@ option.
 
 ## Results so far
 
-From runs on an Apple silicon Mac, with the default single zone:
+From runs on an Apple silicon Mac and on GTX 10-series GPUs, with the default single zone:
 
 | Model and setup | Testcase | Frames | F1 | Count error (people) | Per image |
 |---|---|---|---|---|---|
@@ -289,6 +293,8 @@ From runs on an Apple silicon Mac, with the default single zone:
 | PeopleNet, four rotations and ignore zones | 007 | 60 | 0.595 | 0.62 | |
 | PeopleNet Transformer v2, Core ML | 007 | 30 | 0.794 | 0.70 | 258 ms |
 | PeopleNet Transformer v2, Core ML | 006 | 30 | 0.845 | 0.37 | 268 ms |
+| PeopleNet Transformer v2, CUDA on a GTX 1070 | 007 | 30 | 0.786 | 0.67 | 376 ms |
+| PeopleNet Transformer v2, CUDA on a GTX 1060 3GB | 007 | 30 | 0.786 | 0.67 | 578 ms |
 
 Count error is the mean absolute difference between the lab's per-frame count and the ground
 truth's. All settings were chosen on 007, so 006 is the fairer test.
@@ -307,6 +313,11 @@ lists any testcase's tracks.
   finds.
 - **Core ML is about three times faster than the CPU** for the transformer (258 ms against 796 ms
   per image), with the same scores.
+- **On a GTX 10-series GPU, PeopleNet is fast and the transformer isn't.** The network alone takes
+  31 ms per image for PeopleNet on a GTX 1070 (45 ms on a 1060), but 355 ms for the transformer
+  (559 ms), most of it in its backbone's convolutions. These Pascal cards have no tensor cores, so
+  they run it in full 32-bit precision. CUDA's scores differ a little from Core ML's (F1 0.786
+  against 0.794 on 007), since each runs the network's arithmetic in its own order.
 - **Most of what's left on 007 is one camera's calibration.** `C0001025_v1` places shoppers a
   steady 0.9 m from where the ground truth has them. The `align` command below found it.
   Correcting it raises 007's F1 to 0.949, but that's the clip the correction was learned from. That
@@ -321,6 +332,8 @@ lists any testcase's tracks.
    ```sh
    uv run python -m people_detection bench 007_site03_sparse_tracks --models peoplenet,peoplenet-transformer --providers cpu,coreml
    ```
+
+   On an NVIDIA GPU, use `--providers cpu,cuda`, or list several GPUs, such as `cuda:0,cuda:1`.
 
    It writes `out/01-people-detection/reports/latency.md`, with network and end-to-end milliseconds per image.
 2. **Fit PeopleNet to ceiling cameras.** Three input fixes, all in `lab/detectors` so any exercise

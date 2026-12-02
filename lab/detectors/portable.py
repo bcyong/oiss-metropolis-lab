@@ -1,4 +1,4 @@
-"""Make a TensorRT-only ONNX export run in ONNX Runtime, on a Mac or any CPU.
+"""Make a TensorRT-only ONNX export run in ONNX Runtime, with Core ML, CUDA or the CPU.
 
 TAO exports PeopleNet Transformer v2 for DeepStream, so its multi-scale deformable attention
 (the heart of DINO, in every encoder and decoder layer) is a TensorRT plugin node,

@@ -18,7 +18,7 @@ one SmartSpaces scene (NVIDIA PhysicalAI-SmartSpaces, 2024 subset, rendered in O
 ```
 
 It stands in for NVIDIA's Multi-Camera Tracking microservice (georeferencing, clustering, global ids)
-and the multi-view tracking in the VSS blueprint, which need an NVIDIA GPU. Everything here runs on a Mac.
+and the multi-view tracking in the VSS blueprint, which need an NVIDIA GPU and DeepStream. Everything here runs on a Mac, or on any NVIDIA GPU through CUDA.
 
 The privacy line is drawn by the format, not by good intentions: embeddings never leave the process,
 because `ShopperPath` has no field for them and the schema rejects any appearance or face field. Path ids
@@ -36,7 +36,7 @@ come from a random salt and change every 15 minutes, as the OISS spec requires.
   speed limit across hand-offs, and appearance (`mtmc/fusion.py`).
 - HOTA on floor positions, the AI City Challenge 2024 metric, written out in numpy (`mtmc/hota.py`).
 
-## Setup on your Mac
+## Setup
 
 Run every command below from the repo root, after the setup in the main README. Downloads go to the
 repo's `data/` and `models/` folders and output to `out/03-mtmc/`, which git ignores.
@@ -89,7 +89,9 @@ A minute first, with color histograms instead of the model, to see that everythi
 uv run python -m mtmc run scene_041 --seconds 60 --appearance color
 ```
 
-Then with ReIdentificationNet on Core ML, recording to MCAP for Foxglove:
+Then with ReIdentificationNet on Core ML, recording to MCAP for Foxglove. On an NVIDIA GPU, use
+`--provider cuda`, or `cuda:1` for the second GPU `nvidia-smi` lists. The model is small: on a GTX 1060
+3GB a minute of the scene takes about 40 seconds and under 400 MB of GPU memory.
 
 ```sh
 uv run python -m mtmc run scene_041 --seconds 300 --provider coreml --mcap

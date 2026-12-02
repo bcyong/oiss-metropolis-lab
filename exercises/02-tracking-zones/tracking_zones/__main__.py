@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from lab.detectors.ignore import IgnoreZones
-from lab.detectors.models import SPECS, Detector
+from lab.detectors.models import PROVIDER_HELP, SPECS, Detector, ProviderUnavailable, provider_arg
 from lab.detectors.views import parse_rotations, with_views
 from lab.perceive.occupancy import Placement
 from lab.perceive.offsets import FloorOffsets
@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("run", help="track shoppers in Perceive scenarios and write ZoneMetric records")
     r.add_argument("scenarios", nargs="+", help="testcase folder names, such as 006_site03_tracks")
     r.add_argument("--model", choices=sorted(SPECS), default="peoplenet", help="the person detector; peoplenet-transformer is recommended")
-    r.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu", help="coreml on a Mac")
+    r.add_argument("--provider", type=provider_arg, default="cpu", help=PROVIDER_HELP)
     r.add_argument("--threshold", type=float, help="person score cut-off (the model's own by default)")
     r.add_argument("--letterbox", action="store_true", help="pad frames to the model's shape instead of stretching them")
     r.add_argument("--rotations", type=parse_rotations, default=(0,), help="also detect on turned frames, such as 0,90,180,270")
@@ -68,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     try:
         return _plan(args) if args.cmd == "plan" else _run(args)
-    except (FileNotFoundError, ValueError, ConnectionError) as e:
+    except (FileNotFoundError, ValueError, ConnectionError, ProviderUnavailable) as e:
         print(f"error: {e}")
         return 2
 

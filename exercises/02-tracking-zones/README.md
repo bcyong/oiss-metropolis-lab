@@ -7,7 +7,7 @@ each zone, how long the checkout line is and how long people wait in it. It writ
 people-counting feed (Vendor C) sends. Here they're built from a public dataset of real store video
 and scored against that dataset's hand-labeled shopper tracks.
 
-It runs on a Mac, on the same detectors and cameras as exercise 1, with the tracker and the analytics
+It runs on a Mac or on an NVIDIA GPU, on the same detectors and cameras as exercise 1, with the tracker and the analytics
 in plain NumPy. [What DeepStream would do](#what-deepstream-would-do) maps each step to its Metropolis
 counterpart.
 
@@ -27,7 +27,7 @@ counterpart.
 ```
 
 1. **Detect.** The same models, options and settings as exercise 1, from the shared `lab/detectors`.
-   PeopleNet Transformer v2 on Core ML is the recommended detector, and exercise 1's ignore zones,
+   PeopleNet Transformer v2 on Core ML or CUDA is the recommended detector, and exercise 1's ignore zones,
    letterboxing and rotations work here too. The boxes for each testcase are saved to `out/02-tracking-zones/cache/`, so
    when you change the zones or the tracker, the next run skips the model and takes seconds.
 2. **Place.** Each box becomes a point on the floor plan through its camera's calibration, and points
@@ -136,7 +136,7 @@ A record for a checkout line looks like this. The numbers are made up:
 
 | Part | What | Where |
 |---|---|---|
-| Detectors | NVIDIA PeopleNet Transformer v2 and PeopleNet on ONNX Runtime with Core ML, shared with exercise 1 | `lab/detectors/` |
+| Detectors | NVIDIA PeopleNet Transformer v2 and PeopleNet on ONNX Runtime with Core ML or CUDA, shared with exercise 1 | `lab/detectors/` |
 | Placing and merging | The camera model and floor merge shared with exercise 1 | `lab/perceive/` |
 | Tracking | ByteTrack with a constant-velocity Kalman filter and a Hungarian matcher, in NumPy | `tracking_zones/tracker.py`, `kalman.py`, `assignment.py` |
 | Retail KPIs | Traffic, occupancy, dwell, queue length and wait per zone and window | `tracking_zones/metrics.py`, `zones.py` |
@@ -185,7 +185,7 @@ uv run --with onnx python -m lab.detectors portable peoplenet-transformer
 ```
 
 `fetch` downloads PeopleNet Transformer v2 from NGC to `models/peoplenet-transformer/`, and
-`portable` rewrites its attention layers once so ONNX Runtime and Core ML can run it. Exercise 1's
+`portable` rewrites its attention layers once so ONNX Runtime can run it on Core ML, CUDA or the CPU. Exercise 1's
 README explains both, including what to do if NGC turns the download away. The model is under the
 NVIDIA Open Model License, so read it on the model's NGC page first.
 
@@ -236,7 +236,9 @@ uv run python -m tracking_zones run 007_site03_sparse_tracks --model peoplenet-t
 ```
 
 This runs the first 60 frames of one testcase, six images per frame. It ends with a line giving the
-frames, tracks, records, milliseconds per image, MOTA, IDF1 and each KPI's error.
+frames, tracks, records, milliseconds per image, MOTA, IDF1 and each KPI's error. On an NVIDIA GPU,
+use `--provider cuda`, or `cuda:1` for the second GPU `nvidia-smi` lists; on a GTX 1070 it takes about
+370 ms per image.
 
 ### 6. Run both testcases in full
 
@@ -301,7 +303,7 @@ ground truth's beside them) and `/oiss/zone_metrics`.
 | Option | Default | What it does |
 |---|---|---|
 | `--model` | `peoplenet` | `peoplenet-transformer` or `peoplenet` |
-| `--provider` | `cpu` | `coreml` on a Mac, `cuda` with an NVIDIA GPU |
+| `--provider` | `cpu` | `coreml` on a Mac; `cuda`, or `cuda:<gpu>` to pick one, on an NVIDIA GPU |
 | `--truth` | off | use the dataset's own tracks instead of a detector and the tracker |
 | `--limit N` | whole clip | stop after N frames per testcase |
 | `--stride N` | 1 | use every Nth frame |
