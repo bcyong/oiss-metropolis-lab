@@ -130,7 +130,9 @@ def test_records_are_valid_oiss_and_follow_clock_windows():
     for r in recs:
         check(r)
         assert r["oissprivacy"] == "aggregate"
-        assert "track" not in str(r["data"])
+        assert r["data"]["provenance"]["sourceKind"] == "shopper_tracking"
+        # No track ids get out: the measurements say nothing about one shopper.
+        assert "track" not in str({k: v for k, v in r["data"].items() if k != "provenance"})
     fe = [r for r in recs if r["subject"] == "front-end"]
     assert fe[0]["data"]["metrics"]["queueLength"] == 1
 

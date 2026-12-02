@@ -51,7 +51,7 @@ each step to its Metropolis counterpart.
    (see [Things to try](#things-to-try)).
 6. **Publish.** Each one-minute window (`--window` changes it) becomes one `ZoneMetric` record per zone. Its `avgOccupancy`
    and `peakOccupancy` are the mean and maximum per-frame count, and its `confidence` is the mean
-   detection score of the people counted. Each record is an OISS v0.2 CloudEvents envelope, checked
+   detection score of the people counted. Each record is an OISS v0.3 CloudEvents envelope, checked
    against the OISS schemas as it's written. The records are saved as a store day: a
    `store-layout.json` with the floor plan, cameras and zones, then `zone-metrics.jsonl`. Records
    are marked synthetic, because the store and its IDs are made up even though the footage is real.
@@ -92,9 +92,9 @@ made up, and the window is two seconds long because a 30-frame run is two second
   "type": "oiss.ZoneMetric",
   "time": "2026-11-17T09:00:02.000-08:00",
   "subject": "sales-floor",
-  "dataschema": "https://raw.githubusercontent.com/bcyong/oiss/v0.2/schemas/v0.2/zone-metric.schema.json",
+  "dataschema": "https://raw.githubusercontent.com/bcyong/oiss/v0.3/schemas/v0.3/zone-metric.schema.json",
   "datacontenttype": "application/json",
-  "oissversion": "0.2",
+  "oissversion": "0.3",
   "oissstore": "lab-tracking",
   "oissprivacy": "aggregate",
   "data": {
@@ -104,6 +104,7 @@ made up, and the window is two seconds long because a 30-frame run is two second
     "confidence": 0.817,
     "provenance": {
       "system": "oiss-metropolis-lab",
+      "sourceKind": "people_counting",
       "model": { "name": "PeopleNet Transformer v2", "version": "deployable_v1.0" },
       "synthetic": true
     }
@@ -113,8 +114,10 @@ made up, and the window is two seconds long because a 30-frame run is two second
 
 - **`oissprivacy: aggregate`:** the record holds counts only, nothing about any one person.
 - **`provenance`:** which system and model made it, so a consumer can weigh or compare sources.
-  `synthetic: true` is required for demo and test data, and the store is made up.
-- **Validation:** every record is checked against the OISS v0.2 schemas as it's written, with the
+  `sourceKind: people_counting` says what kind of source it is, so a consumer can tell it from a
+  shopper tracker or a shelf camera without knowing the lab's name. `synthetic: true` is required for
+  demo and test data, and the store is made up.
+- **Validation:** every record is checked against the OISS v0.3 schemas as it's written, with the
   validator from the `vendor/oiss` submodule, and against the day's store layout (a `ZoneMetric`
   must name a zone the layout has). A record that fails stops the run.
 
@@ -127,7 +130,7 @@ made up, and the window is two seconds long because a 30-frame run is two second
 | Model rewrite | The `onnx` package, which turns the transformer's TensorRT attention plugin into GridSample operators so any ONNX runtime can run it | `lab/detectors/portable.py` |
 | Video and math | OpenCV (decoding and resizing), NumPy (camera geometry, merging, counting) | `lab/perceive/` |
 | Data | Perceive multiview retail tracking dataset on Hugging Face, via `huggingface_hub` | `lab/perceive/fetch.py` |
-| Output | OISS v0.2 `ZoneMetric` and `StoreLayout` records, checked by the OISS validator from the pinned `vendor/oiss` submodule | `lab/oiss/` |
+| Output | OISS v0.3 `ZoneMetric` and `StoreLayout` records, checked by the OISS validator from the pinned `vendor/oiss` submodule | `lab/oiss/` |
 | Review | MCAP recording, with a Foxglove layout built for the cameras in each run | `lab/recording.py` |
 | Tooling | uv for Python and packages, pytest, GitHub Actions CI | repo root |
 

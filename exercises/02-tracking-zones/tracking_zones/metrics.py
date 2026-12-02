@@ -40,6 +40,10 @@ from lab.oiss import make_record
 
 from .zones import StoreZones, inside
 
+# OISS provenance.sourceKind for these records. The ground-truth run is the same kind of
+# source (tracked shoppers), told apart by its device in the record's source.
+SOURCE_KIND = "shopper_tracking"
+
 
 @dataclass(frozen=True)
 class Path:
@@ -235,6 +239,7 @@ class ZoneAnalytics:
                     "ZoneMetric",
                     store=STORE,
                     device=device,
+                    source_kind=SOURCE_KIND,
                     id=f"zm-{device}-{row['zone']}-{scenario}-{row['end']:%H%M%S}",
                     subject=row["zone"],
                     time=_iso(row["end"]),

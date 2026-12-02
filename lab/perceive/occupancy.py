@@ -226,6 +226,7 @@ class OccupancySeries:
                         "ZoneMetric",
                         store=STORE,
                         device="people-counter",
+                        source_kind="people_counting",
                         id=f"zm-{zid}-{scenario}-{end:%H%M%S}",
                         subject=zid,
                         time=_iso(end),

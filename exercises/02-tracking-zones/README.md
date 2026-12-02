@@ -92,9 +92,9 @@ A record for a checkout line looks like this. The numbers are made up:
   "type": "oiss.ZoneMetric",
   "time": "2026-11-17T09:01:00.000-08:00",
   "subject": "front-end",
-  "dataschema": "https://raw.githubusercontent.com/bcyong/oiss/v0.2/schemas/v0.2/zone-metric.schema.json",
+  "dataschema": "https://raw.githubusercontent.com/bcyong/oiss/v0.3/schemas/v0.3/zone-metric.schema.json",
   "datacontenttype": "application/json",
-  "oissversion": "0.2",
+  "oissversion": "0.3",
   "oissstore": "lab-tracking",
   "oissprivacy": "aggregate",
   "data": {
@@ -111,6 +111,7 @@ A record for a checkout line looks like this. The numbers are made up:
     "confidence": 0.792,
     "provenance": {
       "system": "oiss-metropolis-lab",
+      "sourceKind": "shopper_tracking",
       "model": { "name": "PeopleNet Transformer v2", "version": "deployable_v1.0" },
       "synthetic": true
     }
@@ -123,9 +124,12 @@ A record for a checkout line looks like this. The numbers are made up:
 - **`confidence`:** the mean detection score of the shoppers in the zone during the window.
 - **`source`:** `store-analytics` for a detector run and `ground-truth-analytics` for a `--truth` run,
   so the two can sit in the same feed without being mistaken for each other.
+- **`sourceKind`:** `shopper_tracking`, from OISS 0.3's list of source kinds, so a consumer comparing
+  this feed with a people counter's (exercise 1 writes `people_counting`) tells them apart by kind
+  rather than by name. A `--truth` run is the same kind of source; its `source` tells it apart.
 - **`oissprivacy`, `provenance` and validation:** as in exercise 1. The records hold counts and
   averages only, say which system and model made them, are marked synthetic, and are checked against
-  the OISS v0.2 schemas and the day's store layout as they're written.
+  the OISS v0.3 schemas and the day's store layout as they're written.
 
 ## Technology used
 
@@ -136,7 +140,7 @@ A record for a checkout line looks like this. The numbers are made up:
 | Tracking | ByteTrack with a constant-velocity Kalman filter and a Hungarian matcher, in NumPy | `tracking_zones/tracker.py`, `kalman.py`, `assignment.py` |
 | Retail KPIs | Traffic, occupancy, dwell, queue length and wait per zone and window | `tracking_zones/metrics.py`, `zones.py` |
 | Scoring | CLEAR MOT (MOTA, MOTP) and IDF1 at 0.75 m on the floor, and KPI error against the ground truth | `tracking_zones/mot.py`, `report.py` |
-| Output | OISS v0.2 `ZoneMetric` and `StoreLayout` records, checked by the OISS validator | `lab/oiss/` |
+| Output | OISS v0.3 `ZoneMetric` and `StoreLayout` records, checked by the OISS validator | `lab/oiss/` |
 | Message bus | MQTT 3.1.1, records as CloudEvents in structured mode, written with the standard library | `tracking_zones/mqtt.py` |
 | Review | MCAP recording with a 3D floor view and heatmap, and a Foxglove layout built for each run | `tracking_zones/recording.py`, `lab/recording.py` |
 | Tooling | uv for Python and packages, pytest, GitHub Actions CI | repo root |
