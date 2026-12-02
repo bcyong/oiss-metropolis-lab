@@ -9,7 +9,6 @@ from pathlib import Path
 
 from . import detectors, embed, pipeline, planogram, scale
 from .dataset import load_shelves, load_sku110k
-from .detectors import parse_detections, zip_json
 
 ROOT = Path(__file__).resolve().parents[3]
 SHELVES = ROOT / "data" / "supermarket-shelves"
@@ -21,20 +20,21 @@ RECORD = "default"  # --mcap with no folder: record to <out>/mcap
 
 def _detector_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--detector", choices=detectors.DETECTORS, default="labels")
-    p.add_argument("--threshold", type=float, help="detector score threshold sent to the API")
-    p.add_argument("--prompt", default=detectors.DEFAULT_PROMPT, help="NV Grounding DINO text prompt, classes split by ' . '")
-    p.add_argument("--box-format", choices=["auto", "xyxy", "xywh", "cxcywh"], default="auto")
+    p.add_argument("--prompt", default=detectors.DEFAULT_PROMPT, help="Grounding DINO text prompt, classes split by ' . '")
+    p.add_argument("--threshold", type=float, default=0.3, help="Grounding DINO box score threshold")
+    p.add_argument("--model", default=detectors.DEFAULT_MODEL, help="Grounding DINO model on Hugging Face (grounding-dino-base is larger and slower)")
+    p.add_argument("--device", choices=detectors.DEVICES, default="auto", help="PyTorch device for Grounding DINO (auto: the Mac's GPU, CUDA, then CPU)")
     p.add_argument("--min-score", type=float, default=0.3, help="drop detections below this score")
-    p.add_argument("--cache", type=Path, default=OUT / "cache", help="where raw API answers are kept")
+    p.add_argument("--cache", type=Path, default=OUT / "cache", help="where each photo's detections are kept, so a rerun skips the model")
 
 
 def _make_detector(args) -> detectors.Detector:
-    kw = {"box_format": args.box_format} if args.detector != "labels" else {}
-    if args.detector == "grounding-dino":
-        kw["prompt"] = args.prompt
-    if args.threshold is not None and args.detector != "labels":
-        kw["threshold"] = args.threshold
-    return detectors.make(args.detector, args.cache, **kw)
+    if args.detector == "labels":
+        return detectors.make("labels")
+    return detectors.make(
+        args.detector, args.cache, prompt=args.prompt, threshold=args.threshold,
+        model=args.model, device=args.device,
+    )
 
 
 # A photo whose price tags give a usable planogram: enough facings, and most of them with
@@ -94,12 +94,6 @@ def main(argv: list[str] | None = None) -> int:
     m = sub.add_parser("inspect", help="print NVIDIA Retail Object Recognition's input and output tensors")
     m.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
 
-    w = sub.add_parser("raw", help="show what a cached hosted-API answer holds, and the boxes read from it")
-    w.add_argument("zip", type=Path)
-    w.add_argument("--width", type=int, default=1600)
-    w.add_argument("--height", type=int, default=1200)
-    w.add_argument("--box-format", choices=["auto", "xyxy", "xywh", "cxcywh"], default="auto")
-
     args = p.parse_args(argv)
     try:
         return _run(args)
@@ -156,13 +150,7 @@ def _run(args) -> int:
         print(embed.RetailRecognition(provider=args.provider).describe())
         return 0
 
-    docs = zip_json(args.zip.read_bytes())
-    for d in docs:
-        text = json.dumps(d, indent=2)
-        print(text[:3000] + ("\n..." if len(text) > 3000 else ""))
-    boxes = [b for d in docs for b in parse_detections(d, args.width, args.height, args.box_format)]
-    print(f"{len(docs)} JSON documents, {len(boxes)} boxes read: " + ", ".join(f"{k} {sum(b.label == k for b in boxes)}" for k in sorted({b.label for b in boxes})))
-    return 0
+    raise ValueError(f"unknown command {args.cmd}")
 
 
 if __name__ == "__main__":

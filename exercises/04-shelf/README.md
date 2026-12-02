@@ -3,15 +3,16 @@
 Check published shelf photos against a planogram, the way a store's fixed shelf cameras do,
 and publish what they find as OISS `ShelfObservation` records: on-shelf availability (in
 stock, low stock, out of stock), the fill level of each facing, and misplaced items, with an
-`Evidence` record behind every exception. The detection runs on NVIDIA's hosted retail models.
+`Evidence` record behind every exception. The detection runs on your Mac with Grounding DINO,
+the open model behind NVIDIA's NV Grounding DINO.
 
 ```text
 shelf photo (Supermarket Shelves, one gondola section per photo)
   -> planogram from the dataset's own boxes: shelves from price-tag rows, a facing per tag,
      capacity, a GS1 02 item number and a reference crop per facing
   -> two looks five minutes apart (the photo, then the same photo a little brighter)
-  -> products and empty shelf space: NVIDIA NV Grounding DINO (open vocabulary, hosted)
-     or NVIDIA Retail Object Detection (fixed class, hosted)
+  -> products and empty shelf space: Grounding DINO (open vocabulary), run locally through
+     Hugging Face Transformers and PyTorch
   -> each facing: units over capacity = fillLevel, rounded to 5% -> status
   -> each unit's crop matched to the facings' reference crops: observedGtin vs planogramGtin
      (NVIDIA Retail Object Recognition embeddings, as in Few-Shot Product Recognition)
@@ -25,11 +26,11 @@ already describes as running on Metropolis.
 
 ## What you'll learn
 
-- When open-vocabulary detection beats a fixed-class detector: NV Grounding DINO is asked for
-  `product . empty shelf` and finds the gaps themselves, while Retail Object Detection only
-  knows "retail item" and leaves the gaps to be worked out from the boxes it found.
-- How NVIDIA's hosted vision APIs take media: upload through the NVCF asset service, call
-  with the asset id, poll a 202 (`shelf/nvcf.py`).
+- What open-vocabulary detection buys you: Grounding DINO is asked for `product . empty shelf`
+  and finds the gaps themselves, where a fixed-class retail detector only knows "retail item"
+  and leaves the gaps to be worked out from the boxes it found (`shelf/gaps.py` does that).
+- How Grounding DINO answers: a score for every pair of box and prompt word, which
+  `shelf/detectors.py` turns into one class per box.
 - How a planogram is laid out: fixture, shelf (level 0 at the bottom), facing (left to
   right), item, facings and capacity (`shelf/planogram.py`).
 - How a shelf read becomes a record any planogram system can check: `status`, `fillLevel`,
@@ -73,12 +74,23 @@ product. A few photos have no price tags at all, and on some tilted ones the tag
 too many shelves, so most facings come out empty. `run` takes the first five marked photos
 unless you name photos yourself. The reader takes Supervisely, COCO or Pascal VOC labels.
 
-**NVIDIA API key.** The hosted models need a key from build.nvidia.com (the same kind the
-OISS site uses):
+**Grounding DINO** needs PyTorch, torchvision and Hugging Face Transformers, kept out of the
+lab's main install because PyTorch is large (about 565 MB installed on a Mac). The
+`grounding-dino` extra adds them, and every Grounding DINO command below passes
+`--extra grounding-dino` so uv keeps them installed:
 
 ```sh
-export NVIDIA_API_KEY=nvapi-...
+uv sync --extra grounding-dino
 ```
+
+The first run downloads the model, `IDEA-Research/grounding-dino-tiny` (Apache 2.0, about
+700 MB), from Hugging Face into its usual cache. It runs on the Mac's GPU through PyTorch's
+MPS backend (`--device cpu` to compare). `--model IDEA-Research/grounding-dino-base` is the
+larger, slower version.
+
+NVIDIA's own versions don't run here: the hosted NV Grounding DINO and Retail Object
+Detection endpoints on build.nvidia.com are deprecated, and the TAO Grounding DINO model runs
+only in TAO Toolkit or TensorRT.
 
 **Retail Object Recognition** (optional, for item matching with NVIDIA's embedding model):
 
@@ -99,54 +111,41 @@ uv run python exercises/04-shelf/fetch/sku110k.py
 
 ## Run it
 
-1. The planogram logic on its own, from the dataset's boxes (no API calls):
+1. The planogram logic on its own, from the dataset's boxes (no model):
 
    ```sh
    uv run python -m shelf run --detector labels
    ```
 
-2. The same five photos through NV Grounding DINO, recorded for Foxglove:
+2. The same five photos through Grounding DINO, recorded for Foxglove:
 
    ```sh
-   uv run python -m shelf run --detector grounding-dino --mcap
+   uv run --extra grounding-dino python -m shelf run --detector grounding-dino --mcap
    ```
 
-   The first call is also the check the plan asked for: NVIDIA's examples send video, so the
-   script sends the photo as a JPEG and falls back to a one-second still clip if the API
-   refuses it. The answer's layout isn't documented either. Each raw answer is kept under
-   `out/04-shelf/cache/`, and this shows what one holds and the boxes read from it:
+   Each photo's detections are kept under `out/04-shelf/cache/grounding-dino/`, so a rerun
+   with the same settings doesn't run the model again. Shelves are dense, and the model
+   gives at most 900 boxes a photo; if it misses products, try `--threshold 0.2 --min-score 0.2`
+   or a different `--prompt` (classes split by ` . `).
 
-   ```sh
-   uv run python -m shelf raw "$(ls out/04-shelf/cache/nv-grounding-dino/*.zip | head -1)"
-   ```
-
-   If the boxes look shifted or squashed, rerun with `--box-format xywh` (or `cxcywh`); the
-   cached answers are reused, so that costs no API calls.
-
-3. Retail Object Detection, the fixed-class detector, for comparison:
-
-   ```sh
-   uv run python -m shelf run --detector retail-object-detection
-   ```
-
-4. The misplaced-item test: swap two facings' products in a copy of one photo (an edit of a
+3. The misplaced-item test: swap two facings' products in a copy of one photo (an edit of a
    published photo, not new footage) and check both get flagged. Pick two facings that hold
    products from `out/04-shelf/grounding-dino/reports/planogram.json` or the annotated image, for example:
 
    ```sh
-   uv run python -m shelf run --detector grounding-dino --swap sec-01-s1-f00 sec-01-s2-f03
+   uv run --extra grounding-dino python -m shelf run --detector grounding-dino --swap sec-01-s1-f00 sec-01-s2-f03
    ```
 
-5. Item matching with NVIDIA's embedding model instead of the color baseline:
+4. Item matching with NVIDIA's embedding model instead of the color baseline:
 
    ```sh
-   uv run python -m shelf run --detector grounding-dino --embedder retail-recognition --provider coreml
+   uv run --extra grounding-dino python -m shelf run --detector grounding-dino --embedder retail-recognition --provider coreml
    ```
 
-6. Gap detection at scale on SKU-110K's test split (100 photos by default):
+5. Gap detection at scale on SKU-110K's test split (100 photos by default):
 
    ```sh
-   uv run python -m shelf gaps --detector grounding-dino --limit 100
+   uv run --extra grounding-dino python -m shelf gaps --detector grounding-dino --limit 100
    ```
 
 Each run writes to `out/04-shelf/<detector>/` (`--out` picks another folder), laid out
@@ -168,7 +167,7 @@ like exercises 1-3:
 - `mcap/`: with `--mcap`, `shelves.mcap` and the Foxglove layout `shelves.layout.json`.
   `--mcap <folder>` records somewhere else.
 
-Raw hosted-API answers are kept in `out/04-shelf/cache/`, shared by every detector.
+Grounding DINO's detections are kept in `out/04-shelf/cache/`, shared by every output folder.
 
 Check the records against the pinned OISS schemas:
 
@@ -202,8 +201,9 @@ experiment.
   API is off for now.
 - NV-CLIP, the obvious hosted embedding, is deprecated on build.nvidia.com, so item matching
   uses Retail Object Recognition locally, or the color baseline.
-- The hosted detectors were built from NVIDIA's API docs and tested against a fake API. They
-  haven't been called for real yet; step 2 above is that first call.
+- Grounding DINO is tested in CI against a stand-in model, and was run end to end on a small
+  randomly initialized one. It hasn't been run with the real weights yet; step 2 above is
+  that first run.
 
 ## How the pieces fit
 
@@ -211,8 +211,7 @@ experiment.
 |---|---|
 | `shelf/dataset.py` | Reads Supermarket Shelves (three label formats) and SKU-110K |
 | `shelf/planogram.py` | Shelves, facings, capacity and items from the boxes; the StoreLayout record |
-| `shelf/nvcf.py` | NVIDIA's asset upload, invoke and 202 polling, and the answer cache |
-| `shelf/detectors.py` | Dataset boxes, NV Grounding DINO, Retail Object Detection; answer parsing |
+| `shelf/detectors.py` | Dataset boxes and Grounding DINO, with its detection cache |
 | `shelf/embed.py` | Retail Object Recognition (ONNX) and the color baseline |
 | `shelf/compliance.py` | Fill level, status, item match, the two-look rule |
 | `shelf/edits.py` | The second look and the swap test |
@@ -221,6 +220,6 @@ experiment.
 | `shelf/gaps.py`, `shelf/scale.py` | Gap finding, and the SKU-110K run |
 | `shelf/recording.py`, `shelf/annotate.py` | MCAP for Foxglove, annotated images |
 | `fetch/` | Gets Supermarket Shelves (from your download), SKU-110K and the recognition model |
-| `tests/` | CI tests on a drawn test shelf and a fake NVIDIA API |
+| `tests/` | CI tests on a drawn test shelf and a stand-in Grounding DINO |
 
 Everything for this exercise is in this folder. The shared OISS record writer is `lab/oiss/`.
