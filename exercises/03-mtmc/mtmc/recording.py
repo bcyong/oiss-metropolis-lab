@@ -6,16 +6,21 @@ Topics:
   /<camera>/people   boxes and track numbers as image annotations
   /floor/plan        the floor and the cameras (once)
   /floor/people      one sphere per tracked person, in the floor-plan frame
+  /floor/counts      people tracked and people in the ground truth, as JSON
   /oiss/shopper_paths every ShopperPath record as JSON, at its time
 
-Open the file in Foxglove with a 3D panel on /floor/* beside Image panels for the
-cameras, and the same color means the same person in every view.
+write_layout() saves a Foxglove layout beside the recording, in the app's own layout file
+format, as exercises 1 and 2 do: every camera on the left, and on the right the floor in
+3D, people tracked against the ground truth, and the ShopperPath records. The same color
+means the same person in every view.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta
 from pathlib import Path
+
+import json
 
 import cv2
 import foxglove
@@ -103,6 +108,12 @@ def record(result, records: list[dict], start: datetime, path: Path, every: int 
     w.log("/floor/plan", SceneUpdate(entities=plan), when(lo))
 
     wanted = set(range(lo, hi, every))
+    truth_at = None
+    if result.scene.truth is not None:  # people in the ground truth, per frame, for these cameras
+        truth_at = {}
+        for f, pid in result.scene.truth[:, [2, 1]].astype(int):
+            if f in wanted:
+                truth_at.setdefault(int(f), set()).add(int(pid))
     for f in sorted(wanted):
         ents = []
         for t in result.tracks:
@@ -119,6 +130,10 @@ def record(result, records: list[dict], start: datetime, path: Path, every: int 
                     )
                 )
         w.log("/floor/people", SceneUpdate(entities=ents), when(f))
+        counts = {"people": len(ents)}
+        if truth_at is not None:
+            counts["truth"] = len(truth_at.get(f, ()))
+        w.log("/floor/counts", counts, when(f))
 
     for c in result.scene.cameras:
         boxes_at: dict[int, list[tuple[int, np.ndarray]]] = {}
@@ -148,4 +163,66 @@ def record(result, records: list[dict], start: datetime, path: Path, every: int 
     for r in records:
         w.log("/oiss/shopper_paths", r, datetime.fromisoformat(r["time"]))
     w.close()
+    return path
+
+
+def write_layout(cameras: list[str], floor_width: float, floor_depth: float, path: Path) -> Path:
+    """Save a Foxglove layout for this recording, in the file format the app's Layouts menu
+    imports: the cameras on the left, and on the right the floor in 3D, people tracked
+    against the ground truth over time, and the ShopperPath records."""
+    from lab.recording import _plot, _split
+
+    config: dict[str, dict] = {}
+
+    def panel(kind: str, key: str, cfg: dict) -> str:
+        pid = f"{kind}!{key}"
+        config[pid] = cfg
+        return pid
+
+    images = [
+        panel("Image", f"cam{i}", {
+            "foxglovePanelTitle": c,
+            "imageMode": {"imageTopic": f"/{c}/image", "annotations": {f"/{c}/people": {"visible": True}}},
+        })
+        for i, c in enumerate(cameras)
+    ]
+    cols = 3 if len(cameras) > 4 else 2
+    rows = [_split("row", images[i : i + cols]) for i in range(0, len(images), cols)]
+    floor = panel("3D", "floor", {
+        "foxglovePanelTitle": "Floor plan: one color per person",
+        "followMode": "follow-none",
+        "followTf": "floor",
+        "scene": {},
+        "cameraState": {
+            "perspective": True,
+            "distance": round(1.4 * max(floor_width, floor_depth, 1.0), 1),
+            "phi": 35,
+            "thetaOffset": 0,
+            "targetOffset": [round(floor_width / 2, 2), round(floor_depth / 2, 2), 0],
+            "target": [0, 0, 0],
+            "targetOrientation": [0, 0, 0, 1],
+            "fovy": 45,
+            "near": 0.5,
+            "far": 5000,
+        },
+        "topics": {"/floor/plan": {"visible": True}, "/floor/people": {"visible": True}},
+        "layers": {"grid": {"layerId": "foxglove.Grid", "visible": False}},
+    })
+    counts = panel("Plot", "people", _plot("People: tracked and in the ground truth", [
+        {"value": "/floor/counts.people", "label": "tracked", "color": "#33d966"},
+        {"value": "/floor/counts.truth", "label": "ground truth", "color": "#ffb31a"},
+    ]))
+    raw = {"diffEnabled": False, "diffMethod": "custom", "diffTopicPath": "", "showFullMessageForDiff": False, "expansion": "all"}
+    records = panel("RawMessages", "paths", {**raw, "topicPath": "/oiss/shopper_paths", "foxglovePanelTitle": "ShopperPath records"})
+    side = _split("column", [floor, counts, records], first_share=50)
+    grid = _split("column", rows) if rows else images
+    layout = {
+        "configById": config,
+        "globalVariables": {},
+        "userNodes": {},
+        "playbackConfig": {"speed": 1},
+        "layout": {"direction": "row", "first": grid, "second": side, "splitPercentage": 60},
+    }
+    path = Path(path)
+    path.write_text(json.dumps(layout, indent=2) + "\n")
     return path

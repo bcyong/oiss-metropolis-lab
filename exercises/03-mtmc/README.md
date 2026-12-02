@@ -39,7 +39,7 @@ come from a random salt and change every 15 minutes, as the OISS spec requires.
 ## Setup on your Mac
 
 Run every command below from the repo root, after the setup in the main README. Downloads go to the
-repo's `data/` and `models/` folders and output to `out/`, which git ignores.
+repo's `data/` and `models/` folders and output to `out/03-mtmc/`, which git ignores.
 
 ```sh
 uv sync
@@ -54,7 +54,7 @@ you commit to one:
 ```sh
 uv run python exercises/03-mtmc/fetch/smartspaces.py --list scene_041
 uv run python exercises/03-mtmc/fetch/smartspaces.py scene_041 --cameras 4
-uv run python -m mtmc scene scene_041 --preview out/mtmc/scene_041/cameras.png
+uv run python -m mtmc scene scene_041 --preview out/03-mtmc/cameras/scene_041.png
 ```
 
 The fetch takes `ground_truth.txt` and four cameras' `video.mp4` and `calibration.json` (about 200 MB per
@@ -92,7 +92,7 @@ uv run python -m mtmc run scene_041 --seconds 60 --appearance color
 Then with ReIdentificationNet on Core ML, recording to MCAP for Foxglove:
 
 ```sh
-uv run python -m mtmc run scene_041 --seconds 300 --provider coreml --mcap out/mtmc/scene_041.mcap
+uv run python -m mtmc run scene_041 --seconds 300 --provider coreml --mcap
 ```
 
 And the whole scene once you're happy:
@@ -105,19 +105,30 @@ It prints two scores. "Tracklets only" treats every camera's tracklet as its own
 you'd send with no cross-camera step: each camera counts the same shopper again, so detection accuracy
 falls. "Fused" is after clustering. The gap between them is what multi-camera tracking buys.
 
-Each run writes:
+Everything goes under `out/03-mtmc/<appearance>/`, laid out as in exercises 1 and 2, where
+`<appearance>` is `reidentificationnet`, `color-histogram` or `position-only` (`--out` picks another
+folder). The run ends by printing where it wrote:
 
-- `out/lab-smartspaces/2026-11-17/`: the OISS store day, with `store-layout.json` (the floor and every
-  camera's position and field of view) and `shopper-paths.jsonl`. Check it with
-  `uv run oiss-validate out/lab-smartspaces/2026-11-17/store-layout.json out/lab-smartspaces/2026-11-17/*.jsonl`.
-- `out/mtmc/<scene>/floor-plan.png`: the floor from above, cameras with their field of view, each fused
-  track in its own color, and the ground truth in gray.
-- `out/mtmc/<scene>/summary.json`: tracklets per camera, people tracked, both scores, and the calibration
-  each camera used.
-- `out/mtmc/<scene>/pred.txt`, `ground_truth.txt` and `scene_2_camera_id.json`: the same tracks in the
-  challenge's format, for its own evaluator.
-- With `--mcap`: every camera with boxes colored by fused track, and a 3D floor plan with each person as a
-  dot in the same color. Open it in Foxglove with Image panels beside a 3D panel on `/floor/*`.
+```
+out/03-mtmc/reidentificationnet/
+  oiss/          index.json and lab-smartspaces/2026-11-17/ (store-layout.json, shopper-paths.jsonl)
+  reports/       scene_041.md, scene_041.json, scene_041-floor-plan.png
+  aicity/        scene_041/ (pred.txt, ground_truth.txt, scene_2_camera_id.json)
+  mcap/          scene_041.mcap and scene_041.layout.json (with --mcap)
+```
+
+- `oiss/`: the OISS store day, with `store-layout.json` (the floor and every camera's position and field
+  of view) and `shopper-paths.jsonl`. Check it with
+  `uv run oiss-validate out/03-mtmc/reidentificationnet/oiss/lab-smartspaces/2026-11-17/store-layout.json out/03-mtmc/reidentificationnet/oiss/lab-smartspaces/2026-11-17/*.jsonl`.
+- `reports/<scene>.md` and `.json`: tracklets per camera, people tracked, both scores, and the calibration
+  each camera used. `<scene>-floor-plan.png` is the floor from above, cameras with their field of view,
+  each fused track in its own color, and the ground truth in gray.
+- `aicity/<scene>/`: the same tracks in the challenge's format, for its own evaluator.
+- With `--mcap`: every camera with boxes colored by fused track, a 3D floor plan with each person as a
+  dot in the same color, and people tracked against the ground truth over time. `--mcap` on its own
+  records to `mcap/`, or give it a folder. In Foxglove, open the `.mcap`, then import the
+  `.layout.json` beside it from the Layouts menu: cameras on the left, the floor, the counts and the
+  ShopperPath records on the right.
 
 `--gate` (meters two cameras may disagree on one person, default 1.0) and `--appearance-weight`
 (default 0.5) are the two settings worth trying. `--stride 2` halves the work.
@@ -130,9 +141,9 @@ port, fetch it with `--eval` and run it on the files the lab wrote:
 ```sh
 uv run python exercises/03-mtmc/fetch/smartspaces.py scene_041 --eval
 uv run --with pandas --with scipy --with matplotlib python data/smartspaces/MTMC_Tracking_2024/eval/main.py \
-  --prediction_file out/mtmc/scene_041/pred.txt \
-  --ground_truth_file out/mtmc/scene_041/ground_truth.txt \
-  --scene_2_camera_id_file out/mtmc/scene_041/scene_2_camera_id.json
+  --prediction_file out/03-mtmc/reidentificationnet/aicity/scene_041/pred.txt \
+  --ground_truth_file out/03-mtmc/reidentificationnet/aicity/scene_041/ground_truth.txt \
+  --scene_2_camera_id_file out/03-mtmc/reidentificationnet/aicity/scene_041/scene_2_camera_id.json
 ```
 
 It needs TrackEval, which the script imports. If it can't find it, the eval folder says which version to
@@ -173,10 +184,10 @@ would let exercise 2's zone metrics and these paths share one store.
 
 ## Show it
 
-- `floor-plan.png` beside the MCAP in Foxglove: one color per person, the same in every camera view and
-  on the floor.
+- The recording in Foxglove with its layout: one color per person, the same in every camera view and
+  on the floor, beside `reports/<scene>-floor-plan.png`.
 - The two HOTA lines: what a single camera gives, and what fusing cameras adds.
-- The paths as moving dots in the OISS demo. Copy `out/lab-smartspaces/2026-11-17` and `out/index.json`
+- The paths as moving dots in the OISS demo. Copy the contents of `out/03-mtmc/reidentificationnet/oiss/`
   into `web/public/data` of a local OISS checkout and run `npm run dev -w web`. The demo's loader hasn't
   been tried with a store other than `demo-001` yet.
 

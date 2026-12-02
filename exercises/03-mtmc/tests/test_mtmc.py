@@ -268,15 +268,40 @@ def test_command_line(scene_dir, tmp_path, capsys):
     assert code == 0
     out = capsys.readouterr().out
     assert "fused:" in out and "HOTA" in out
-    assert (tmp_path / "lab-smartspaces" / "2026-11-17" / "shopper-paths.jsonl").exists()
+    assert f"output: {tmp_path}" in out
+    assert (tmp_path / "oiss" / "lab-smartspaces" / "2026-11-17" / "shopper-paths.jsonl").exists()
+    assert (tmp_path / "oiss" / "index.json").exists()
+    for name in ("scene_900.md", "scene_900.json", "scene_900-floor-plan.png"):
+        assert (tmp_path / "reports" / name).exists()
+    assert (tmp_path / "aicity" / "scene_900" / "pred.txt").exists()
+    assert not (tmp_path / "mcap").exists()
 
 
 def test_mcap_recording(scene_dir, tmp_path):
-    mcap = tmp_path / "mtmc.mcap"
     code = main(["run", str(scene_dir), "--appearance", "color", "--seconds", "2", "--out", str(tmp_path),
-                 "--salt", "t", "--mcap", str(mcap)])
+                 "--salt", "t", "--mcap"])
     assert code == 0
-    data = mcap.read_bytes()
+    data = (tmp_path / "mcap" / "scene_900.mcap").read_bytes()
     assert data[:8] == b"\x89MCAP0\r\n"
-    for topic in (b"/cam-0101/image", b"/cam-0101/people", b"/floor/people", b"/floor/plan", b"/oiss/shopper_paths"):
+    for topic in (b"/cam-0101/image", b"/cam-0101/people", b"/floor/people", b"/floor/plan", b"/floor/counts",
+                  b"/oiss/shopper_paths"):
         assert topic in data
+    layout = json.loads((tmp_path / "mcap" / "scene_900.layout.json").read_text())
+    assert set(layout) == {"configById", "globalVariables", "userNodes", "playbackConfig", "layout"}
+    panels = layout["configById"]
+    assert panels["Image!cam0"]["imageMode"]["imageTopic"] == "/cam-0101/image"
+    assert panels["3D!floor"]["topics"]["/floor/people"]["visible"]
+    assert panels["RawMessages!paths"]["topicPath"] == "/oiss/shopper_paths"
+
+    def leaves(node):
+        return [node] if isinstance(node, str) else leaves(node["first"]) + leaves(node["second"])
+
+    assert sorted(leaves(layout["layout"])) == sorted(panels)
+
+
+def test_mcap_to_a_folder(scene_dir, tmp_path):
+    folder = tmp_path / "recordings"
+    code = main(["run", str(scene_dir), "--appearance", "none", "--seconds", "1", "--out", str(tmp_path / "run"),
+                 "--salt", "t", "--mcap", str(folder)])
+    assert code == 0
+    assert (folder / "scene_900.mcap").exists() and (folder / "scene_900.layout.json").exists()

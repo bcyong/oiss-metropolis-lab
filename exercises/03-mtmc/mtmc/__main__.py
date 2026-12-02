@@ -20,6 +20,9 @@ from .smartspaces import load_scene
 ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "data" / "smartspaces" / "MTMC_Tracking_2024"
 DEFAULT_START = "2026-11-17T09:00:00-08:00"
+OUT = ROOT / "out" / "03-mtmc"  # everything this exercise writes
+RECORD = "default"  # --mcap with no folder: record to <out>/mcap
+FOLDERS = {"reid": "reidentificationnet", "color": "color-histogram", "none": "position-only"}
 
 
 def resolve(scene: str) -> Path:
@@ -55,9 +58,9 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--stride", type=int, default=1, help="use every Nth frame")
     r.add_argument("--gate", type=float, default=Settings.gate_m, help="meters two cameras may disagree on one person")
     r.add_argument("--appearance-weight", type=float, default=Settings.appearance_weight)
-    r.add_argument("--out", type=Path, default=ROOT / "out")
+    r.add_argument("--out", type=Path, help="default out/03-mtmc/<appearance>: reidentificationnet, color-histogram or position-only")
     r.add_argument("--start", default=DEFAULT_START, help="lab-day time of the scene's first frame")
-    r.add_argument("--mcap", type=Path, help="also record the cameras and the floor plan to this MCAP file")
+    r.add_argument("--mcap", nargs="?", const=RECORD, help="also record the cameras and the floor plan for Foxglove, with a layout beside it, to <out>/mcap or the folder given")
     r.add_argument("--salt", help="fixes the path ids, for repeatable output (default: random every run)")
 
     args = p.parse_args(argv)
@@ -117,22 +120,27 @@ def _run(args) -> int:
         settings=settings,
         salt=args.salt or secrets.token_hex(16),
     )
+    out = args.out or OUT / FOLDERS[args.appearance]
     result = run(scene, opts, embedder)
-    files = write(result, opts, args.out)
+    files = write(result, opts, out)
     summary = result.summary()
     print(f"{summary['scene']}: {summary['people_tracked']} people, {summary['seen_by_two_or_more_cameras']} seen by two or more cameras")
     print(f"  tracklets per camera: {summary['tracklets_per_camera']}")
     if result.before is not None:
         print(f"  tracklets only: {result.before.line()}")
         print(f"  fused:          {result.after.line()}")
-    for name, path in files.items():
-        print(f"  {name}: {path}")
-    if args.mcap:
-        day = files["day"]
-        records = [json.loads(line) for line in (day / "shopper-paths.jsonl").read_text().splitlines() if line]
-        from .recording import record
+    mcap = out / "mcap" if args.mcap == RECORD else Path(args.mcap) if args.mcap else None
+    if mcap is not None:
+        from .recording import record, write_layout
 
-        print(f"  mcap: {record(result, records, opts.start, args.mcap)}")
+        mcap.mkdir(parents=True, exist_ok=True)
+        records = [json.loads(line) for line in (files["day"] / "shopper-paths.jsonl").read_text().splitlines() if line]
+        path = record(result, records, opts.start, mcap / f"{scene.name}.mcap")
+        layout = write_layout([c.oiss_id for c in scene.cameras], result.floor.width, result.floor.depth,
+                              mcap / f"{scene.name}.layout.json")
+        print(f"  recording: {path} (Foxglove layout: {layout.name})")
+    print(f"output: {out} (OISS records in oiss/, scores and the floor plan in reports/, AI City files in aicity/"
+          + (", recordings in mcap/)" if mcap == out / "mcap" else ")"))
     return 0
 
 

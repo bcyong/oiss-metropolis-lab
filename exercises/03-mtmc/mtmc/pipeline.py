@@ -156,20 +156,49 @@ def run(scene: Scene, opts: Options, embedder: Embedder | None) -> Result:
 
 
 def write(result: Result, opts: Options, out: Path) -> dict[str, Path]:
-    """Write the OISS store day, the report, the floor picture and files for the official evaluator."""
+    """Write a run the way exercises 1 and 2 do: the store day under oiss/, the scores and the
+    floor plan under reports/, and the AI City files under aicity/<scene>/."""
     from .render import floor_plan
 
     out = Path(out)
+    name = result.scene.name
     files = {}
     day = store_day(result.scene, result.floor, result.tracks, opts.start, result.model, opts.salt)
-    files["day"] = day.write(out)
-    report = out / "mtmc" / result.scene.name
-    report.mkdir(parents=True, exist_ok=True)
-    (report / "summary.json").write_text(json.dumps(result.summary(), indent=2) + "\n")
-    files["summary"] = report / "summary.json"
-    files["floor"] = floor_plan(result, report / "floor-plan.png")
-    files["aicity"] = write_aicity(result, report)
+    files["day"] = day.write(out / "oiss")
+    reports = out / "reports"
+    reports.mkdir(parents=True, exist_ok=True)
+    summary = result.summary()
+    (reports / f"{name}.json").write_text(json.dumps(summary, indent=2) + "\n")
+    files["summary"] = reports / f"{name}.json"
+    (reports / f"{name}.md").write_text(report_markdown(result, summary))
+    files["report"] = reports / f"{name}.md"
+    files["floor"] = floor_plan(result, reports / f"{name}-floor-plan.png")
+    files["aicity"] = write_aicity(result, out / "aicity" / name)
     return files
+
+
+def report_markdown(result: Result, summary: dict) -> str:
+    lines = [
+        f"# {summary['scene']}: multi-camera tracking",
+        "",
+        f"- **Cameras:** {summary['cameras']}",
+        f"- **Frames:** {summary['frames']}",
+        f"- **Appearance:** {summary['appearance']}",
+        f"- **People tracked:** {summary['people_tracked']}, {summary['seen_by_two_or_more_cameras']} seen by two or more cameras",
+        "",
+    ]
+    if result.before is not None and result.after is not None:
+        lines += [
+            "| | HOTA | DetA | AssA | LocA |",
+            "|---|---|---|---|---|",
+        ]
+        for label, s in (("Tracklets only", result.before), ("Fused across cameras", result.after)):
+            lines.append(f"| {label} | {100 * s.hota:.1f} | {100 * s.deta:.1f} | {100 * s.assa:.1f} | {100 * s.loca:.1f} |")
+        lines.append("")
+    else:
+        lines += ["No ground truth for this scene, so no scores.", ""]
+    lines += [f"![Floor plan]({summary['scene']}-floor-plan.png)", ""]
+    return "\n".join(lines)
 
 
 def write_aicity(result: Result, folder: Path) -> Path:
@@ -183,6 +212,7 @@ def write_aicity(result: Result, folder: Path) -> Path:
                 if int(f) in pos:
                     x, y = pos[int(f)]
                     lines.append(f"{p.camera} {t.id} {int(f)} {int(b[0])} {int(b[1])} {int(b[2])} {int(b[3])} {x:.3f} {y:.3f}")
+    folder.mkdir(parents=True, exist_ok=True)
     (folder / "pred.txt").write_text("\n".join(lines) + "\n")
     scene_map = [{"scene_name": result.scene.name, "camera_ids": [c.id for c in result.scene.cameras]}]
     (folder / "scene_2_camera_id.json").write_text(json.dumps(scene_map, indent=2) + "\n")
