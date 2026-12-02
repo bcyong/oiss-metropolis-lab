@@ -8,7 +8,7 @@
       -> points moved by a camera's learned correction, if given
       -> points merged across overlapping cameras
       -> people per zone per frame
-      -> ZoneMetric per zone per 1-minute window, written as an OISS store day
+      -> ZoneMetric per zone per window (1 minute unless --window says), written as an OISS store day
 plus, where the scenario has ground truth, a score against its floor tracks, and an MCAP
 recording for Foxglove.
 """
@@ -59,6 +59,7 @@ def run(
     zones_dir: Path | None = ZONES_DIR,
     ignore: IgnoreZones | None = None,
     offsets=None,
+    window: int = 60,
     log=print,
 ) -> list[ScenarioResult]:
     keys = {s.scene_key for s in scenarios}
@@ -78,7 +79,7 @@ def run(
         for scenario, start in zip(scenarios, scenario_starts(day_start, scenarios)):
             log(f"{scenario.name}: {len(scenario.cameras)} cameras from {start:%H:%M}")
             cams = {c.name: c for c in scenario.cameras}
-            series = OccupancySeries(zones, start, scenario.fps)
+            series = OccupancySeries(zones, start, scenario.fps, window=window)
             if mcap:
                 recorder = Recorder(recording_path(mcap, scenario.name))
             gt = scenario.ground_truth
@@ -131,23 +132,26 @@ def run(
                 recorder = None
             if score is not None:
                 result.score = score.summary(series)
-                base = reports / f"{scenario.name}-{spec.key}"
+                base = reports / scenario.name
                 base.with_suffix(".json").write_text(json.dumps(result.score, indent=2) + "\n")
                 base.with_suffix(".md").write_text(markdown(scenario.name, spec.name, result.score))
             results.append(result)
     finally:
         if recorder:
             _close(recorder, zones, log)
-    folder = day.write(out)
-    log(f"wrote {folder}")
+    folder = day.write(out / "oiss")
+    log(f"OISS records: {folder}")
     return results
 
 
 def recording_path(mcap: Path, scenario: str) -> Path:
-    """One recording per testcase: out/people.mcap becomes out/people-<testcase>.mcap, so each
-    file covers only its own clip, with no gap where the lab day moves to the next one."""
+    """One recording per testcase, so each file covers only its own clip, with no gap where the
+    lab day moves to the next one. mcap is a folder: <folder>/<testcase>.mcap. A file name ending
+    in .mcap still works as before: out/people.mcap becomes out/people-<testcase>.mcap."""
     mcap = Path(mcap)
-    return mcap.with_name(f"{mcap.stem}-{scenario}{mcap.suffix or '.mcap'}")
+    if mcap.suffix == ".mcap":
+        return mcap.with_name(f"{mcap.stem}-{scenario}.mcap")
+    return mcap / f"{scenario}.mcap"
 
 
 def _close(recorder: Recorder, zones: list[dict], log) -> None:

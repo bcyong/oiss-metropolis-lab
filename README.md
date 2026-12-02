@@ -60,7 +60,7 @@ uv run oiss-validate out/lab-example/2026-11-17/store-layout.json out/lab-exampl
 
 One at a time, each in its own folder under `exercises/` with its code, tests and a README to run it.
 Code more than one exercise needs goes in `lab/`. Downloads go to the repo's `data/` and `models/`, which exercises share, and output to
-`out/`, all of which git ignores.
+`out/`, one folder per exercise such as `out/01-people-detection/`, all of which git ignores.
 
 | # | Exercise | OISS records | Status |
 |---|----------|--------------|--------|

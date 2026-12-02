@@ -24,7 +24,7 @@ from lab.detectors.ignore import (
 )
 from lab.detectors.models import SPECS, Detector, describe
 from lab.detectors.views import parse_rotations, with_views
-from lab.perceive.occupancy import Placement
+from lab.perceive.occupancy import Placement, check_window
 from lab.perceive.dataset import Scenario
 from .pipeline import run
 from .truth import markdown as truth_markdown, summarize as summarize_truth
@@ -33,7 +33,21 @@ from .sweep import sweep
 
 ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
 DATA = ROOT / "data" / "perceive"
+# Everything this exercise writes goes under out/01-people-detection/<model>/:
+#   oiss/      the OISS store day (store-layout.json, zone-metrics.jsonl, manifest.json)
+#   mcap/      one Foxglove recording per testcase, with its layout beside it
+#   reports/   scores against the ground truth, and align and sweep reports
+#   ignore/, offsets/   what the ignore and align commands learn
+OUT = ROOT / "out" / "01-people-detection"
+RECORD = "default"  # --mcap with no folder: record to <out>/mcap
 DEFAULT_START = "2026-11-17T09:00:00-08:00"
+
+
+def window_seconds(text: str) -> int:
+    try:
+        return check_window(int(text))
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -51,10 +65,11 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--letterbox", action="store_true", help="pad frames to the model's shape instead of stretching them")
     r.add_argument("--rotations", type=parse_rotations, default=(0,), help="also detect on turned frames, such as 0,90,180,270")
     r.add_argument("--data", type=Path, default=DATA)
-    r.add_argument("--out", type=Path, help="default out/<model>")
+    r.add_argument("--out", type=Path, help="default out/01-people-detection/<model>")
     r.add_argument("--start", default=DEFAULT_START, help="lab-day time of the first scenario's first frame")
-    r.add_argument("--mcap", type=Path, help="also record frames and boxes for Foxglove: out/people.mcap writes out/people-<testcase>.mcap per testcase")
+    r.add_argument("--mcap", nargs="?", const=RECORD, help="also record frames and boxes for Foxglove, one file per testcase, to <out>/mcap or the folder given")
     r.add_argument("--stride", type=int, default=1, help="use every Nth frame")
+    r.add_argument("--window", type=window_seconds, default=60, help="seconds per ZoneMetric window; must divide an hour, such as 10, 30 or 60")
     r.add_argument("--limit", type=int, help="stop after this many frames per scenario")
     r.add_argument("--anchor", choices=["center", "bottom"], default="center")
     r.add_argument("--height", type=float, default=0.9, help="meters above the floor the anchor is taken to be")
@@ -84,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
         help="add a zone by hand, in image pixels, such as a near miss that is not a person; repeat for more",
     )
     g.add_argument("--from-boxes", type=Path, help="learn again from a saved .boxes.json, without running the detector")
-    g.add_argument("--out", type=Path, help="default out/<model>/ignore/<scenario>.json, with the boxes beside it")
+    g.add_argument("--out", type=Path, help="default out/01-people-detection/<model>/ignore/<scenario>.json, with the boxes beside it")
 
     w = sub.add_parser("sweep", help="score thresholds, letterboxing and rotations against ground truth")
     w.add_argument("scenario")
@@ -94,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--limit", type=int, default=30, help="frames per setting")
     w.add_argument("--thresholds", default="0.4,0.2,0.1")
     w.add_argument("--start", default=DEFAULT_START)
-    w.add_argument("--out", type=Path, help="default out/<model>/reports/sweep-<scenario>.md")
+    w.add_argument("--out", type=Path, help="default out/01-people-detection/<model>/reports/sweep-<scenario>.md")
     w.add_argument("--ignore", type=Path, help="drop person boxes in this file's ignore zones")
 
     b = sub.add_parser("bench", help="time each model on each execution provider")
@@ -103,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--providers", default="cpu,coreml")
     b.add_argument("--frames", type=int, default=60)
     b.add_argument("--data", type=Path, default=DATA)
-    b.add_argument("--out", type=Path, default=ROOT / "out" / "reports" / "latency.md")
+    b.add_argument("--out", type=Path, default=OUT / "reports" / "latency.md")
 
     t = sub.add_parser("truth", help="list a testcase's ground-truth tracks and the shoppers they put on the floor, frame by frame")
     t.add_argument("scenarios", nargs="+")
@@ -119,10 +134,10 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--max-shift", type=int, default=15, help="frames to shift each way (15 is one second)")
     a.add_argument("--data", type=Path, default=DATA)
     a.add_argument("--ignore", type=Path, help="drop person boxes in this file's ignore zones")
-    a.add_argument("--out", type=Path, help="default out/<model>/reports/align-<scenario>.md")
+    a.add_argument("--out", type=Path, help="default out/01-people-detection/<model>/reports/align-<scenario>.md")
     a.add_argument("--camera", help="also list this camera's points frame by frame, with each one's step to the truth")
     a.add_argument("--offsets", type=Path, help="apply these steps first, to check a correction learned on another clip")
-    a.add_argument("--save-offsets", type=Path, help="default out/<model>/offsets/<scenario>.json; not written when --offsets is given")
+    a.add_argument("--save-offsets", type=Path, help="default out/01-people-detection/<model>/offsets/<scenario>.json; not written when --offsets is given")
 
     args = p.parse_args(argv)
     try:
@@ -145,18 +160,20 @@ def _run(args) -> int:
             rotations=args.rotations,
         )
         print(f"{detector.spec.name} on {', '.join(detector.providers)}")
-        out = args.out or ROOT / "out" / args.model
+        out = args.out or OUT / args.model
+        mcap = out / "mcap" if args.mcap == RECORD else Path(args.mcap) if args.mcap else None
         results = run(
             scenarios,
             detector,
             out,
             datetime.fromisoformat(args.start),
-            mcap=args.mcap,
+            mcap=mcap,
             stride=args.stride,
             limit=args.limit,
             placement=Placement(args.anchor, args.height),
             ignore=IgnoreZones.load(args.ignore) if args.ignore else None,
             offsets=FloorOffsets.load(args.offsets) if args.offsets else None,
+            window=args.window,
         )
         for res in results:
             ms = sum(res.latency_ms) / max(len(res.latency_ms), 1)
@@ -166,6 +183,7 @@ def _run(args) -> int:
                     f"{z} {v['countMAE']}" for z, v in res.score["zones"].items()
                 )
             print(line)
+        print(f"output: {out} (OISS records in oiss/, scores in reports/" + (", recordings in mcap/)" if mcap == out / "mcap" else ")"))
         return 0
 
     if args.cmd == "truth":
@@ -187,7 +205,7 @@ def _run(args) -> int:
             offsets=FloorOffsets.load(args.offsets) if args.offsets else None,
         )
         suffix = "-corrected" if args.offsets else ""
-        out = args.out or ROOT / "out" / args.model / "reports" / f"align-{args.scenario}{suffix}.md"
+        out = args.out or OUT / args.model / "reports" / f"align-{args.scenario}{suffix}.md"
         out.parent.mkdir(parents=True, exist_ok=True)
         text = align_markdown(args.scenario, detector.spec.name, args.frames, rows)
         if args.camera:
@@ -201,7 +219,7 @@ def _run(args) -> int:
         print(f"wrote {out}")
         if not args.offsets:
             learned = learn_offsets(rows, args.scenario)
-            saved = args.save_offsets or ROOT / "out" / args.model / "offsets" / f"{args.scenario}.json"
+            saved = args.save_offsets or OUT / args.model / "offsets" / f"{args.scenario}.json"
             learned.save(saved)
             fixes = ", ".join(f"{c} by {dx:+.2f}, {dy:+.2f} m" for c, (dx, dy) in sorted(learned.steps.items()))
             print(f"wrote {saved}: " + (f"corrects {fixes}" if fixes else "no camera needs a correction"))
@@ -221,7 +239,7 @@ def _run(args) -> int:
             thresholds=tuple(float(t) for t in args.thresholds.split(",")),
             ignore=IgnoreZones.load(args.ignore) if args.ignore else None,
         )
-        out = args.out or ROOT / "out" / args.model / "reports" / f"sweep-{args.scenario}.md"
+        out = args.out or OUT / args.model / "reports" / f"sweep-{args.scenario}.md"
         out.parent.mkdir(parents=True, exist_ok=True)
         text = sweep_markdown(args.scenario, SPECS[args.model].name, args.limit, rows)
         out.write_text(text)
@@ -232,7 +250,7 @@ def _run(args) -> int:
 
     if args.cmd == "ignore":
         scenario = Scenario(args.data, args.scenario)
-        out = args.out or ROOT / "out" / args.model / "ignore" / f"{args.scenario}.json"
+        out = args.out or OUT / args.model / "ignore" / f"{args.scenario}.json"
         saved = out.with_suffix(".boxes.json")
         if args.from_boxes:
             seen = boxes_from_json(json.loads(args.from_boxes.read_text()))
