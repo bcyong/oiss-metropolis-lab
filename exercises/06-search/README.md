@@ -2,7 +2,7 @@
 
 - **Goal:** answer plain-English questions about hours of store video with citations to OISS records and
   clips, and serve that search to any agent over MCP.
-- **NVIDIA technologies:** NVIDIA PeopleNet or NVIDIA PeopleNet Transformer v2, TAO pretrained models from
+- **Key technologies:** NVIDIA PeopleNet or NVIDIA PeopleNet Transformer v2, TAO pretrained models from
   the NGC catalog, blur and count people. On build.nvidia.com, NVIDIA Nemotron 3 Nano Omni captions each
   chunk, NVIDIA NeMo Retriever (`llama-3.2-nv-embedqa-1b-v2`) embeds the captions, and NVIDIA Nemotron 3
   Ultra answers through the MCP tools. Part of the footage is NVIDIA PhysicalAI-SmartSpaces.

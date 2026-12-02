@@ -2,7 +2,7 @@
 
 - **Goal:** turn suspicious moments in store video into OISS `Incident` records a person can review, each
   with a face-blurred clip as `Evidence`, while keeping false alarms away from asset protection.
-- **NVIDIA technologies:** NVIDIA PeopleNet, a TAO pretrained model from the NGC catalog, finds the faces to
+- **Key technologies:** NVIDIA PeopleNet, a TAO pretrained model from the NGC catalog, finds the faces to
   blur. NVIDIA Nemotron 3 Nano Omni on build.nvidia.com verifies each alert, or an NVIDIA Cosmos Reason
   model when available.
 - **Metropolis counterpart:** the alerts flow in the Video Search and Summarization (VSS) blueprint, where
