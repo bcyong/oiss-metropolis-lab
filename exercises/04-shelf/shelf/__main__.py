@@ -37,9 +37,22 @@ def _make_detector(args) -> detectors.Detector:
     return detectors.make(args.detector, args.cache, **kw)
 
 
+# A photo whose price tags give a usable planogram: enough facings, and most of them with
+# products in them. Photos with few tags, or tags the shelf grouping reads badly (most
+# facings come out empty), aren't picked by default; name them to run them anyway.
+MIN_FACINGS = 8
+MAX_EMPTY = 0.25
+
+
+def usable(fx: planogram.Fixture) -> bool:
+    empty = sum(1 for f in fx.facings if f.units == 0)
+    return len(fx.facings) >= MIN_FACINGS and empty <= MAX_EMPTY * len(fx.facings)
+
+
 def _pick(photos, wanted: list[str], count: int):
     if not wanted:
-        return photos[:count]
+        plan = planogram.build(photos)
+        return [p for p, fx in zip(photos, plan.fixtures) if usable(fx)][:count]
     by_name = {p.name: p for p in photos}
     picked = []
     for w in wanted:
@@ -60,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--data", type=Path, default=SHELVES)
 
     r = sub.add_parser("run", help="check shelf photos against the planogram and write OISS records")
-    r.add_argument("photos", nargs="*", help="photo names or indexes from `info` (default: the first --count)")
+    r.add_argument("photos", nargs="*", help="photo names or indexes from `info` (default: the first --count marked usable)")
     r.add_argument("--count", type=int, default=5)
     r.add_argument("--data", type=Path, default=SHELVES)
     r.add_argument("--embedder", choices=embed.EMBEDDERS, default="color")
@@ -99,11 +112,13 @@ def _run(args) -> int:
     if args.cmd == "info":
         photos = load_shelves(args.data)
         plan = planogram.build(photos)
-        print(f"{len(photos)} photos in {args.data}")
+        ok = sum(usable(fx) for fx in plan.fixtures)
+        print(f"{len(photos)} photos in {args.data}, {ok} marked * usable (at least {MIN_FACINGS} facings, "
+              f"at most {MAX_EMPTY:.0%} of them with no product); `run` takes these unless you name photos")
         for idx, (ph, fx) in enumerate(zip(photos, plan.fixtures)):
             empty = sum(1 for f in fx.facings if f.units == 0)
             print(
-                f"{idx:3d} {ph.name}: {ph.width}x{ph.height}, {len(ph.products)} products, {len(ph.prices)} price tags"
+                f"{'*' if usable(fx) else ' '}{idx:3d} {ph.name}: {ph.width}x{ph.height}, {len(ph.products)} products, {len(ph.prices)} price tags"
                 f" -> {fx.levels} shelves, {len(fx.facings)} facings, {empty} with no product"
             )
         return 0

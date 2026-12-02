@@ -67,9 +67,11 @@ uv run python exercises/04-shelf/fetch/supermarket_shelves.py --from ~/Downloads
 uv run python -m shelf info
 ```
 
-`info` lists each photo with the shelves and facings its price tags give. The reader takes
-Supervisely, COCO or Pascal VOC labels; the page doesn't say which format the download uses.
-If `info` finds no photos, look at the folder and tell me what the label files look like.
+`info` lists each photo with the shelves and facings its price tags give, and marks with `*`
+the ones whose planogram is usable: at least 8 facings, and at most a quarter of them with no
+product. A few photos have no price tags at all, and on some tilted ones the tags split into
+too many shelves, so most facings come out empty. `run` takes the first five marked photos
+unless you name photos yourself. The reader takes Supervisely, COCO or Pascal VOC labels.
 
 **NVIDIA API key.** The hosted models need a key from build.nvidia.com (the same kind the
 OISS site uses):
@@ -103,7 +105,7 @@ uv run python exercises/04-shelf/fetch/sku110k.py
    uv run python -m shelf run --detector labels
    ```
 
-2. The same five sections through NV Grounding DINO, recorded for Foxglove:
+2. The same five photos through NV Grounding DINO, recorded for Foxglove:
 
    ```sh
    uv run python -m shelf run --detector grounding-dino --mcap

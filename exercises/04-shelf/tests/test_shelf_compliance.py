@@ -119,10 +119,22 @@ def test_command_line_run(tmp_path, capsys):
 
     data = F.write_supervisely(tmp_path / "ds")
     assert main(["info", "--data", str(data)]) == 0
-    assert "8 facings, 1 with no product" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "8 facings, 1 with no product" in printed and "1 marked * usable" in printed
     assert main(["run", "--data", str(data), "--out", str(tmp_path / "o"), "--mcap"]) == 0
     printed = capsys.readouterr().out
     assert '"sent": 8' in printed and "recordings in mcap/" in printed
     assert (tmp_path / "o" / "oiss" / "index.json").exists() and (tmp_path / "o" / "mcap" / "shelves.layout.json").exists()
     assert main(["run", "nope", "--data", str(data)]) == 2
     assert main(["run", "--data", str(data), "--swap", "sec-01-s1-f00", "sec-09-s0-f00"]) == 2
+
+
+def test_default_run_skips_photos_without_a_usable_planogram(tmp_path):
+    from dataclasses import replace
+
+    from shelf.__main__ import _pick
+
+    good = load_shelves(F.write_supervisely(tmp_path / "ds"))[0]
+    no_tags = replace(good, name="no_tags", prices=[])
+    assert [p.name for p in _pick([no_tags, good], [], 5)] == ["shelf_01"]
+    assert [p.name for p in _pick([no_tags, good], ["no_tags"], 5)] == ["no_tags"]
