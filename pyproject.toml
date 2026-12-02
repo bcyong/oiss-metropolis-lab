@@ -7,7 +7,9 @@ requires-python = ">=3.11"
 dependencies = [
     "certifi>=2026.11.20",
     "foxglove-sdk>=0.31.0",
+    "httpx>=0.29.0",
     "huggingface-hub>=2.5.0",
+    "mcp>=2.3.0",
     "numpy>=2.4.6",
     "oiss-validate",
     # ONNX Runtime with Core ML on a Mac. On Linux x86_64 the GPU build, which also runs on the CPU; 1.26 is
@@ -47,8 +49,8 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 # The shared framework, plus one package per exercise folder.
-where = [".", "exercises/01-people-detection", "exercises/02-tracking-zones", "exercises/03-mtmc", "exercises/04-shelf"]
-include = ["lab*", "people_detection*", "tracking_zones*", "mtmc*", "shelf*"]
+where = [".", "exercises/01-people-detection", "exercises/02-tracking-zones", "exercises/03-mtmc", "exercises/04-shelf", "exercises/06-search"]
+include = ["lab*", "people_detection*", "tracking_zones*", "mtmc*", "shelf*", "video_search*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "exercises"]
