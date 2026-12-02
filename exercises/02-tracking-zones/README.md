@@ -343,10 +343,10 @@ analytics.
 3. **Fewer frames.** `--stride 3` runs at 5 fps. Tracking gets harder as shoppers move further
    between frames. See how far the KPIs drift.
 4. **Camera corrections.** If exercise 1's `align` command saved a correction for a testcase, pass it
-   with `--offsets out/peoplenet-transformer/offsets/<testcase>.json`.
+   with `--offsets out/01-people-detection/peoplenet-transformer/offsets/<testcase>.json`.
 5. **The original PeopleNet.** Fetch it with `uv run python -m lab.detectors.fetch peoplenet`, then
    run with `--model peoplenet`, and with exercise 1's best PeopleNet setup:
-   `--rotations 0,90,180,270 --ignore out/peoplenet/ignore/<testcase>.json`.
+   `--rotations 0,90,180,270 --ignore out/01-people-detection/peoplenet/ignore/<testcase>.json`.
 6. **A busier site.** Site 6 has 8 cameras: `uv run python -m lab.perceive.fetch 011_site06_standing`,
    then `plan` and `run` on it. One store day holds one scene, so give it its own `--out`.
 
