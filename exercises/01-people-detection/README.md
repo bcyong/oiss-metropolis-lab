@@ -207,6 +207,9 @@ dates. Output goes to `out/peoplenet-transformer/`:
 - `lab-tracking/2026-11-17/`: the OISS store day, with `store-layout.json`, `zone-metrics.jsonl`
   and `manifest.json`.
 - `reports/<testcase>-peoplenet-transformer.md`: the score against the ground truth.
+- `out/people-006_site03_tracks.mcap` and `out/people-007_site03_sparse_tracks.mcap`: one Foxglove
+  recording per testcase, each with its layout beside it, so neither has a gap where the lab day
+  moves from one clip to the next.
 
 The records were validated as they were written. To check them again with the OISS validator:
 
@@ -216,8 +219,10 @@ uv run oiss-validate out/peoplenet-transformer/lab-tracking/2026-11-17/store-lay
 
 ### 5. Look at it in Foxglove
 
-Open `out/people.mcap` in Foxglove. Then import the layout the run wrote beside it,
-`out/people.layout.json`, from the Layouts menu (import from file). The run builds the layout from
+Each testcase has its own recording: `--mcap out/people.mcap` writes `out/people-<testcase>.mcap`,
+so the short check in step 3 gives `out/people-007_site03_sparse_tracks.mcap`. Open one in
+Foxglove. Then import the layout the run wrote beside it, such as
+`out/people-007_site03_sparse_tracks.layout.json`, from the Layouts menu (import from file). The run builds the layout from
 the cameras in the recording:
 
 - **Cameras:** one image panel per camera. The model's person boxes are green, and the ground
@@ -231,6 +236,17 @@ The topics are `/<camera>/image`, `/<camera>/people` (boxes with scores), `/<cam
 `/<camera>/ignore` (with `--ignore`), `/floor/people` (merged people, per-zone counts beside the
 truth's, and per-camera box counts) and `/oiss/zone_metrics`.
 
+The truth count is only as full as the dataset's tracks. To see which shoppers a testcase tracks, and
+how many it puts on the floor at each moment:
+
+```sh
+uv run python -m people_detection truth 006_site03_tracks 007_site03_sparse_tracks
+```
+
+It lists each track's first and last frame, any frames missing in between and any points off the
+floor area, then the truth count as stretches of frames. A shopper on camera with no amber circle
+isn't in the tracks, and the lab's boxes on them count against its precision.
+
 ### Main options for `run`
 
 | Option | Default | What it does |
@@ -240,7 +256,7 @@ truth's, and per-camera box counts) and `/oiss/zone_metrics`.
 | `--limit N` | whole clip | stop after N frames per testcase |
 | `--stride N` | 1 | use every Nth frame |
 | `--threshold` | the model's own | person score cut-off (0.5 for the transformer, 0.4 for PeopleNet) |
-| `--mcap PATH` | none | also write a Foxglove recording |
+| `--mcap PATH` | none | also write a Foxglove recording per testcase, `PATH` with `-<testcase>` added to its name |
 | `--ignore PATH` | none | drop boxes in learned ignore zones (see below) |
 | `--offsets PATH` | none | move a camera's floor points by a learned correction (see below) |
 
