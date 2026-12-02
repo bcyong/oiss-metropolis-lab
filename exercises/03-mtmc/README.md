@@ -1,5 +1,15 @@
 # Exercise 3: Multi-camera tracking on the floor plan
 
+- **Goal:** give each shopper one anonymous track across several cameras on the floor plan, scored with
+  HOTA as the AI City Challenge scores it, and publish the tracks as OISS `ShopperPath` records.
+- **NVIDIA technologies:** NVIDIA ReIdentificationNet, a TAO pretrained model from the NGC catalog, matches
+  shoppers across cameras by appearance. The footage is NVIDIA PhysicalAI-SmartSpaces, rendered in
+  NVIDIA Omniverse.
+- **Metropolis counterpart:** the Multi-Camera Tracking microservice and the multi-view tracking in the
+  Video Search and Summarization (VSS) blueprint.
+- **Other libraries:** ONNX Runtime (Core ML or CUDA), OpenCV, NumPy for the geometry, fusion and HOTA,
+  SciPy for Hungarian matching, `huggingface_hub`, the Foxglove SDK for MCAP recordings, and the OISS validator.
+
 Follow every shopper across several store cameras, give each one a single anonymous track on the floor
 plan, and publish the tracks as OISS `ShopperPath` records. This is the feed a multi-camera tracking
 vendor sends today, built from NVIDIA's public SmartSpaces footage and scored the way the AI City

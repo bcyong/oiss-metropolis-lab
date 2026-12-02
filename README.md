@@ -81,15 +81,19 @@ One at a time, each in its own folder under `exercises/` with its code, tests an
 Code more than one exercise needs goes in `lab/`. Downloads go to the repo's `data/` and `models/`, which exercises share, and output to
 `out/`, one folder per exercise such as `out/01-people-detection/`, all of which git ignores.
 
-| # | Exercise | OISS records | Status |
-|---|----------|--------------|--------|
-| 1 | [People detection on store cameras](exercises/01-people-detection/) | ZoneMetric | Ready to run |
-| 2 | [Tracking, zones and queue analytics](exercises/02-tracking-zones/) | ZoneMetric | Ready to run |
-| 3 | [Multi-camera tracking on the floor plan](exercises/03-mtmc/) | ShopperPath | Ready to run |
-| 4 | [Shelf detection and planogram compliance](exercises/04-shelf/) | ShelfObservation, Evidence | Ready to run |
-| 5 | [Loss prevention verification](exercises/05-lp-verify/) | Incident, Evidence | Ready to run |
-| 6 | [Video search and an MCP server](exercises/06-search/) | Evidence | Ready to run |
-| 7 | DeepStream on a cloud GPU | ZoneMetric, ShopperPath | Not started |
+The NVIDIA models are TAO pretrained models from the NGC catalog, run locally, and Nemotron and NeMo
+Retriever models hosted on build.nvidia.com. Each exercise's README opens with its goal, the NVIDIA
+technologies and other libraries it uses, and the Metropolis service it stands in for.
+
+| # | Exercise | NVIDIA technologies | OISS records | Status |
+|---|----------|---------------------|--------------|--------|
+| 1 | [People detection on store cameras](exercises/01-people-detection/) | PeopleNet Transformer v2, PeopleNet | ZoneMetric | Ready to run |
+| 2 | [Tracking, zones and queue analytics](exercises/02-tracking-zones/) | PeopleNet Transformer v2, PeopleNet | ZoneMetric | Ready to run |
+| 3 | [Multi-camera tracking on the floor plan](exercises/03-mtmc/) | ReIdentificationNet, PhysicalAI-SmartSpaces footage | ShopperPath | Ready to run |
+| 4 | [Shelf detection and planogram compliance](exercises/04-shelf/) | Retail Object Recognition (optional) | ShelfObservation, Evidence | Ready to run |
+| 5 | [Loss prevention verification](exercises/05-lp-verify/) | PeopleNet, Nemotron 3 Nano Omni (Cosmos Reason when available) | Incident, Evidence | Ready to run |
+| 6 | [Video search and an MCP server](exercises/06-search/) | PeopleNet Transformer v2 or PeopleNet, Nemotron 3 Nano Omni, NeMo Retriever, Nemotron 3 Ultra, PhysicalAI-SmartSpaces footage | Evidence | Ready to run |
+| 7 | DeepStream on a cloud GPU | DeepStream, TensorRT (planned) | ZoneMetric, ShopperPath | Not started |
 
 ## Moving to a newer OISS
 
