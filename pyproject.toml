@@ -25,6 +25,13 @@ cuda = [
     "onnxruntime-gpu[cuda]==1.26.0; sys_platform == 'linux' and platform_machine == 'x86_64'",
     "nvidia-cudnn-cu12>=9.10,<9.11; sys_platform == 'linux' and platform_machine == 'x86_64'",
 ]
+# Exercise 4's Grounding DINO detector, run locally through Hugging Face. Large (PyTorch), so
+# it's only installed when asked for: uv run --extra grounding-dino ...
+grounding-dino = [
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
+    "transformers>=5.25.0",
+]
 
 [dependency-groups]
 dev = ["pytest>=7"]
@@ -40,8 +47,8 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 # The shared framework, plus one package per exercise folder.
-where = [".", "exercises/01-people-detection", "exercises/02-tracking-zones", "exercises/03-mtmc"]
-include = ["lab*", "people_detection*", "tracking_zones*", "mtmc*"]
+where = [".", "exercises/01-people-detection", "exercises/02-tracking-zones", "exercises/03-mtmc", "exercises/04-shelf"]
+include = ["lab*", "people_detection*", "tracking_zones*", "mtmc*", "shelf*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "exercises"]
