@@ -1,6 +1,6 @@
 """An MCP server over the search index, so any agent can search store video and read OISS records.
 
-    uv run python -m video_search serve --index out/search/index.sqlite --role store_manager
+    uv run python -m video_search serve --model peoplenet-transformer --role store_manager
 
 Tools:
   describe_index  what video and records are indexed, and what this role may see

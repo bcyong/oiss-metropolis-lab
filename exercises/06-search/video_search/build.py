@@ -2,8 +2,8 @@
 
     clips -> chunks (blurred clip files, keyframes, people counts)
           -> captions (hosted VLM, appearance filtered out)
-          -> Evidence records in an OISS store day under out/search/<store>/<date>/
-          -> chunk rows and embeddings in out/search/index.sqlite
+          -> Evidence records in an OISS store day under out/06-search/<model>/oiss/<store>/<date>/
+          -> chunk rows and embeddings in out/06-search/<model>/index.sqlite
 
 Each chunk's clip is stored at evidence/<evidence id>.mp4 inside its store day, which is the
 uri its Evidence record gives, and the record carries the clip's sha256.
@@ -27,6 +27,10 @@ from .sources import Clip
 from .stores import DATE, ZONE, layout
 
 RETAIN_DAYS = 90
+# OISS 0.3's provenance.sourceKind for the Evidence: a vision model pipeline (detect, blur,
+# caption, embed) made these clips, as NVIDIA VSS would. vision_model is also the kind the OISS
+# demo gives its second look, the other place a VLM reads store video.
+SOURCE_KIND = "vision_model"
 
 
 def evidence_id(clip: Clip, index: int, start) -> str:
@@ -43,6 +47,7 @@ def evidence_record(chunk: Chunk, detector: PeopleDetector | None) -> dict:
         "Evidence",
         store=clip.store,
         device=clip.camera,
+        source_kind=SOURCE_KIND,
         id=eid,
         subject=eid,
         time=chunk.end,

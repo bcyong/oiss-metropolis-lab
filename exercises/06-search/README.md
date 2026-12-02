@@ -55,7 +55,7 @@ still unread, so it is left out for now.
 
 Neither dataset has wall-clock times, so the lab puts both on its lab day, 2026-11-17, from
 9:00 AM Pacific. SmartSpaces goes in store `lab-smartspaces` and the Intel clips in `lab-lp`, under
-`out/search/` so they don't overwrite exercise 3's and 5's days for the same stores.
+`out/06-search/` so they don't overwrite exercise 3's and 5's days for the same stores.
 
 ## Setup on your Mac
 
@@ -92,7 +92,7 @@ Index the Intel clips first: they are short, and they have known answers.
 
 ```sh
 uv run python -m video_search index intel --model peoplenet-transformer --provider coreml
-uv run python -m video_search score
+uv run python -m video_search score --model peoplenet-transformer
 ```
 
 Then the SmartSpaces cameras, five minutes each to start, then in full:
@@ -106,42 +106,59 @@ Add any other exercise's store days, so the agent can cite their records too (ex
 ZoneMetrics, for example):
 
 ```sh
-uv run python -m video_search index records out/peoplenet-transformer
+uv run python -m video_search index records out/01-people-detection/peoplenet-transformer/oiss --model peoplenet-transformer
 ```
+
+Exercise 2's days are in `out/02-tracking-zones/<model>/oiss` and exercise 3's in
+`out/03-mtmc/reidentificationnet/oiss`.
 
 Search from the terminal, then ask the agent:
 
 ```sh
-uv run python -m video_search search "a shopper puts an item back on the shelf" --store lab-lp
-uv run python -m video_search search "" --store lab-smartspaces --order people
-uv run python -m video_search ask "When was the most crowded minute?"
-uv run python -m video_search ask "Show clips where someone put an item back"
-uv run python -m video_search ask "Show clips where someone put an item back" --role department_manager
+uv run python -m video_search search "a shopper puts an item back on the shelf" --store lab-lp --model peoplenet-transformer
+uv run python -m video_search search "" --store lab-smartspaces --order people --model peoplenet-transformer
+uv run python -m video_search ask "When was the most crowded minute?" --model peoplenet-transformer
+uv run python -m video_search ask "Show clips where someone put an item back" --model peoplenet-transformer
+uv run python -m video_search ask "Show clips where someone put an item back" --role department_manager --model peoplenet-transformer
 ```
+
+Every command takes the same `--model` as the index it reads, since that picks the folder.
 
 The last one should find nothing, since a department manager isn't in the clips' `accessRoles`.
 Each answer ends with the tool calls it made, and a warning if it cites an id no tool returned.
 
-Output, under `out/search/`:
+Everything goes under `out/06-search/<model>/`, laid out as in exercises 1 to 3, where `<model>` is
+the detector that blurred and counted people: `peoplenet-transformer`, `peoplenet`, or `no-detector`
+with `--model none` (`--out` picks another folder). Each command ends by saying where it wrote:
 
-- `lab-lp/2026-11-17/` and `lab-smartspaces/2026-11-17/`: OISS store days, with `store-layout.json`,
-  `evidence.jsonl` and `evidence/<evidence id>.mp4`, the clip each Evidence record points to.
-- `index.sqlite`: chunks, captions, people counts, embeddings and the indexed OISS records.
+```
+out/06-search/peoplenet-transformer/
+  oiss/          index.json, lab-lp/2026-11-17/ and lab-smartspaces/2026-11-17/
+  reports/       intel-search-score.md and .json
+  index.sqlite   chunks, captions, people counts, embeddings and the indexed OISS records
+```
+
+- `oiss/`: the OISS store days, with `store-layout.json`, `evidence.jsonl` and
+  `evidence/<evidence id>.mp4`, the blurred clip each Evidence record points to.
 - `reports/intel-search-score.md`: precision and recall at 5 for each query with known answers,
   the hit rate, and how close the captions come to Intel's descriptions against random pairs.
+- `index.sqlite`: what search, ask and the MCP server read.
 
-Check that the days are valid OISS:
+Check that the days are valid OISS 0.3:
 
 ```sh
-uv run oiss-validate out/search/*/2026-11-17/store-layout.json out/search/*/2026-11-17/*.jsonl
+uv run oiss-validate out/06-search/peoplenet-transformer/oiss/*/2026-11-17/store-layout.json out/06-search/peoplenet-transformer/oiss/*/2026-11-17/*.jsonl
 ```
+
+The Evidence records carry `provenance.sourceKind` `vision_model`, since a vision model pipeline made
+them, and the store layouts `space_planning`, as in exercises 1 to 3.
 
 ## Use it from Claude or any MCP client
 
 The server speaks MCP over stdio. For Claude Code, from the repo root:
 
 ```sh
-claude mcp add oiss-video-search -- uv --directory "$PWD" run python -m video_search serve --role store_manager
+claude mcp add oiss-video-search -- uv --directory "$PWD" run python -m video_search serve --role store_manager --model peoplenet-transformer
 ```
 
 For Claude Desktop, add this to its MCP config with your checkout's path:
@@ -151,7 +168,7 @@ For Claude Desktop, add this to its MCP config with your checkout's path:
   "mcpServers": {
     "oiss-video-search": {
       "command": "uv",
-      "args": ["--directory", "/path/to/oiss-metropolis-lab", "run", "python", "-m", "video_search", "serve", "--role", "store_manager"]
+      "args": ["--directory", "/path/to/oiss-metropolis-lab", "run", "python", "-m", "video_search", "serve", "--role", "store_manager", "--model", "peoplenet-transformer"]
     }
   }
 }
@@ -163,7 +180,8 @@ The role is fixed when the server starts, as it would be by whoever runs the age
 
 - `--model peoplenet`: the original PeopleNet, which is also the default when `--model` is left out.
   It's faster and needs no rewrite, but exercise 1 found it misses more people, and here a missed
-  person is one left unblurred.
+  person is one left unblurred. Its run goes to `out/06-search/peoplenet/`, beside the transformer's,
+  so the two scores can be compared.
 - `--seconds 30`: shorter chunks find moments more precisely and cost twice the captions.
 - `--keyframes 8`: more frames per caption. It's slower, and some hosted models cap images per request.
 - `NVIDIA_VISION_MODEL=nvidia/cosmos-reason2-8b`: VSS's own captioner, if NVIDIA serves it to your
@@ -177,6 +195,7 @@ The role is fixed when the server starts, as it would be by whoever runs the age
   embed, retrieve, and let an LLM answer with citations. Here each step is a page of Python.
 - The answer cites OISS Evidence ids, so the clip an agent shows is the same evidence record a
   retailer's other systems see, with the same retention and the same access roles.
-- OISS v0.2 has no record for a caption, so captions stay in the lab index. That is the spec gap
-  this exercise tests; a caption or summary record would let a VSS deployment publish them.
+- OISS 0.3 has no record made for a caption, so captions stay in the lab index. The nearest is 0.3's
+  Annotation, a note of up to 500 characters on a record, which could carry a short caption on its
+  clip's Evidence. A caption or summary record would let a VSS deployment publish them as they are.
 - OISS's own MCP server is still deferred, so this is the first MCP server over OISS data.

@@ -3,7 +3,7 @@
 lab-smartspaces holds the SmartSpaces retail scene and lab-lp the Intel loss prevention clips,
 the store names the exercise plan gives them. Exercises 3 and 5 write those stores too, with
 real floor plans; exercise 6 needs only a zone and its cameras, so it writes its own small
-layout and its days go under out/search/, apart from theirs.
+layout and its days go under out/06-search/, apart from theirs.
 
 Camera positions are placed on the floor plan, not measured: the clips don't say where their
 cameras hang, and exercise 6 searches by camera and time, not by floor position.
@@ -53,6 +53,7 @@ def layout(store: str, cameras: list[str]) -> dict:
         "StoreLayout",
         store=store,
         device="layout",
+        source_kind="space_planning",
         id=f"map-{store}-{DATE}",
         subject=store,
         time=START - timedelta(hours=3),

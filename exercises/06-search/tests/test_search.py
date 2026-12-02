@@ -6,6 +6,7 @@ models, so CI needs no dataset, model or API key.
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 from pathlib import Path
@@ -148,7 +149,9 @@ def test_build_writes_valid_evidence_days(built):
     assert sorted(folders) == ["lab-lp", "lab-smartspaces"]
     for store, folder in folders.items():
         assert folder.name == DATE
-        check(json.loads((folder / "store-layout.json").read_text()))
+        layout = json.loads((folder / "store-layout.json").read_text())
+        check(layout)
+        assert layout["data"]["provenance"]["sourceKind"] == "space_planning"
         evidence = [json.loads(line) for line in (folder / "evidence.jsonl").read_text().splitlines()]
         assert evidence
         for rec in evidence:
@@ -159,6 +162,7 @@ def test_build_writes_valid_evidence_days(built):
             assert rec["oissprivacy"] == "restricted" and d["accessRoles"] == ["asset_protection", "store_manager"]
             assert d["redaction"] == ("people_blurred" if store == "lab-lp" else "none")
             assert rec["data"]["provenance"]["synthetic"] is True
+            assert rec["oissversion"] == "0.3" and rec["data"]["provenance"]["sourceKind"] == "vision_model"
         if store == "lab-lp":
             assert all(r["data"]["provenance"]["model"]["name"] == "blob-test" for r in evidence)
     manifest = json.loads((folders["lab-lp"] / "manifest.json").read_text())
@@ -292,3 +296,19 @@ def test_peoplenet_wraps_the_shared_detector(monkeypatch):
     assert det.name == "PeopleNet Transformer v2"
     boxes = det.detect(np.zeros((100, 100, 3), np.uint8))
     assert [b.label for b in boxes] == ["person", "face"]
+
+
+def test_cli_writes_under_out_06_search_model(tmp_path, monkeypatch, capsys):
+    from video_search import __main__ as cli
+
+    monkeypatch.setattr(cli, "OUT", tmp_path / "06-search")
+    assert cli.main(["index", "records", str(ROOT / "fixtures"), "--model", "peoplenet-transformer"]) == 0
+    folder = tmp_path / "06-search" / "peoplenet-transformer"
+    assert (folder / "index.sqlite").exists()
+    assert cli.main(["search", "", "--store", "lab-example", "--model", "peoplenet-transformer"]) == 0
+    assert not (tmp_path / "06-search" / "peoplenet").exists()  # another model reads its own folder
+
+    args = argparse.Namespace(out=None, model="none", index=None)
+    assert cli._out(args) == tmp_path / "06-search" / "no-detector"
+    args.out = tmp_path / "mine"
+    assert cli._index_path(args) == tmp_path / "mine" / "index.sqlite"
