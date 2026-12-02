@@ -60,8 +60,7 @@ def main() -> None:
 
     if args.source is None:
         if args.dest.is_dir():
-            photos = load_shelves(args.dest)
-            print(f"{len(photos)} photos already in {args.dest}")
+            summarize(args.dest)
             return
         print(f"Open {PAGE} in your browser, fill in its form, and download the dataset (CC0 1.0).")
         print("Then run: uv run python exercises/04-shelf/fetch/supermarket_shelves.py --from <the .zip or folder>")
@@ -79,16 +78,30 @@ def main() -> None:
     else:
         _safe_extract(src, args.dest)
 
-    photos = load_shelves(args.dest)
+    summarize(args.dest)
+
+
+def summarize(dest: Path) -> None:
+    """Count the photos and labels in dest and compare them with the publisher's page."""
+    photos = load_shelves(dest)
     boxes = sum(len(ph.products) + len(ph.prices) for ph in photos)
-    print(f"{len(photos)} photos, {boxes} boxes in {args.dest}")
-    folders = label_folders(args.dest)
+    dropped: dict[str, int] = {}
+    for ph in photos:
+        for reason, n in ph.dropped.items():
+            dropped[reason] = dropped.get(reason, 0) + n
+    print(f"{len(photos)} photos, {boxes} boxes in {dest}")
+    if dropped:
+        print(f"{sum(dropped.values())} labels not used as boxes: " + ", ".join(f"{n} {r}" for r, n in sorted(dropped.items())))
+    folders = label_folders(dest)
     if len(folders) > 1:
         print("Labels are in more than one folder; each photo is read once, from the first:")
         for folder, n in sorted(folders.items()):
-            print(f"  {folder.relative_to(args.dest)}: {n} label files")
-    if len(photos) != 45 or boxes != 11743:
-        print("The publisher's page says 45 photos and 11,743 boxes; check that the whole download is there.")
+            print(f"  {folder.relative_to(dest)}: {n} label files")
+    labels = boxes + sum(dropped.values())
+    if len(photos) == 45 and labels == 11743:
+        print("That's all 45 photos and 11,743 labels the publisher's page lists.")
+    else:
+        print(f"The publisher's page lists 45 photos and 11,743 labels; this has {len(photos)} and {labels}.")
 
 
 if __name__ == "__main__":

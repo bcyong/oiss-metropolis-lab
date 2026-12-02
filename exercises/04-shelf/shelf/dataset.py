@@ -43,6 +43,7 @@ class ShelfPhoto:
     products: list[Box] = field(default_factory=list)
     prices: list[Box] = field(default_factory=list)
     labels: Path | None = None  # the annotation file the boxes came from
+    dropped: dict[str, int] = field(default_factory=dict)  # labels not kept as boxes, by reason
 
     def image(self) -> np.ndarray:
         img = cv2.imread(str(self.path), cv2.IMREAD_COLOR)
@@ -59,6 +60,12 @@ def _add(photo: ShelfPhoto, label: str, x1: float, y1: float, x2: float, y2: flo
     b = Box(min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2), label).clip(photo.width, photo.height)
     if b.area > 0:
         (photo.prices if label == PRICE else photo.products).append(b)
+    else:
+        _drop(photo, "no area inside the photo")
+
+
+def _drop(photo: ShelfPhoto, reason: str) -> None:
+    photo.dropped[reason] = photo.dropped.get(reason, 0) + 1
 
 
 def _images(root: Path) -> dict[str, Path]:
@@ -113,6 +120,7 @@ def _supervisely(root: Path, images: dict[str, Path]) -> list[ShelfPhoto]:
         for obj in a.get("objects", []):
             pts = obj.get("points", {}).get("exterior") or []
             if len(pts) < 2:
+                _drop(photo, "fewer than two points")
                 continue
             xs, ys = [p[0] for p in pts], [p[1] for p in pts]
             _add(photo, _label(obj.get("classTitle", "")), min(xs), min(ys), max(xs), max(ys))

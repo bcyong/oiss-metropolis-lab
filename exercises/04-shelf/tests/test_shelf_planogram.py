@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -91,3 +92,17 @@ def test_labels_in_two_folders_give_each_photo_once(tmp_path):
     from shelf.dataset import label_folders
 
     assert sorted(f.name for f in label_folders(root)) == ["ann", "annotations"]
+
+
+def test_labels_that_make_no_box_are_counted(tmp_path):
+    root = F.write_supervisely(tmp_path / "ds")
+    ann = root / "ds" / "ann" / "shelf_01.jpg.json"
+    a = json.loads(ann.read_text())
+    a["objects"] += [
+        {"classTitle": "Product", "points": {"exterior": [[5, 5]]}},
+        {"classTitle": "Product", "points": {"exterior": [[-20, 10], [-5, 30]]}},  # wholly left of the photo
+    ]
+    ann.write_text(json.dumps(a))
+    photo = load_shelves(root)[0]
+    assert len(photo.products) == 29
+    assert photo.dropped == {"fewer than two points": 1, "no area inside the photo": 1}
