@@ -1,10 +1,10 @@
 # oiss-metropolis-lab
 
 Hands-on NVIDIA Metropolis exercises for retail. Each exercise turns public store footage or shelf photos into
-[Open Intelligent Store Specification (OISS)](https://github.com/bcyong/oiss) records, so its output opens in
-the OISS demo and can be compared with any other source of the same records.
+[Open Intelligent Store Specification (OISS)](https://github.com/bcyong/oiss) records, so its output can be
+compared with any other source of the same records.
 
-This repo holds the framework the exercises share. The exercises are added one at a time.
+This repo holds six exercises and the framework they share.
 
 ## What's here
 
@@ -56,7 +56,7 @@ or `cpu` anywhere. A provider that isn't available is an error, not a quiet fall
 
 On Linux x86_64 the lab installs ONNX Runtime's GPU build. `--extra cuda` adds the CUDA 12 and cuDNN libraries
 as Python wheels, so the machine needs only the NVIDIA driver, not a CUDA toolkit. The lab doesn't use
-TensorRT or DeepStream; exercise 7 is for those.
+TensorRT or DeepStream.
 
 - **Which GPU:** `--provider cuda` runs on GPU 0, and `--provider cuda:1` on GPU 1, numbered as
   `nvidia-smi` numbers them. `CUDA_VISIBLE_DEVICES` works too, and takes a GPU's UUID.
@@ -77,23 +77,23 @@ uv run oiss-validate out/lab-example/2026-11-17/store-layout.json out/lab-exampl
 
 ## Exercises
 
-One at a time, each in its own folder under `exercises/` with its code, tests and a README to run it.
-Code more than one exercise needs goes in `lab/`. Downloads go to the repo's `data/` and `models/`, which exercises share, and output to
-`out/`, one folder per exercise such as `out/01-people-detection/`, all of which git ignores.
+Each exercise has its own folder under `exercises/`, with its code, tests and a README to run it.
+Code more than one exercise needs goes in `lab/`. Downloads go to the repo's `data/` and `models/`, which the
+exercises share, and output to `out/`, one folder per exercise such as `out/01-people-detection/`. Git ignores all three.
 
 The NVIDIA models are TAO pretrained models from the NGC catalog, run locally, and Nemotron and NeMo
-Retriever models hosted on build.nvidia.com. Each exercise's README opens with its goal, the key
+Retriever models hosted on build.nvidia.com. Exercise 4 runs the open Grounding DINO release, since NVIDIA's
+hosted version is deprecated. Each exercise's README opens with its goal, the key
 technologies and other libraries it uses, and the Metropolis service it stands in for.
 
-| # | Exercise | Key technologies | OISS records | Status |
-|---|----------|------------------|--------------|--------|
-| 1 | [People detection on store cameras](exercises/01-people-detection/) | [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2), [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet) | ZoneMetric | Ready to run |
-| 2 | [Tracking, zones and queue analytics](exercises/02-tracking-zones/) | [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2), [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet) | ZoneMetric | Ready to run |
-| 3 | [Multi-camera tracking on the floor plan](exercises/03-mtmc/) | [NVIDIA ReIdentificationNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/reidentificationnet), [NVIDIA PhysicalAI-SmartSpaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces) footage | ShopperPath | Ready to run |
-| 4 | [Shelf detection and planogram compliance](exercises/04-shelf/) | Grounding DINO, [NVIDIA Retail Object Recognition](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/retail_object_recognition) (optional) | ShelfObservation, Evidence | Ready to run |
-| 5 | [Loss prevention verification](exercises/05-lp-verify/) | [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard) ([NVIDIA Cosmos Reason](https://docs.nvidia.com/cosmos/latest/reason2/) when available) | Incident, Evidence | Ready to run |
-| 6 | [Video search and an MCP server](exercises/06-search/) | [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2) or [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard), [NVIDIA NeMo Retriever](https://docs.api.nvidia.com/nim/reference/nvidia-llama-3_2-nv-embedqa-1b-v2), [NVIDIA Nemotron 3 Ultra](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/modelcard), [NVIDIA PhysicalAI-SmartSpaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces) footage | Evidence | Ready to run |
-| 7 | DeepStream on a cloud GPU | [NVIDIA DeepStream](https://docs.nvidia.com/metropolis/deepstream/dev-guide/), [NVIDIA TensorRT](https://developer.nvidia.com/tensorrt) (planned) | ZoneMetric, ShopperPath | Not started |
+| # | Exercise | Key technologies | OISS records |
+|---|----------|------------------|--------------|
+| 1 | [People detection on store cameras](exercises/01-people-detection/) | [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2), [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet) | ZoneMetric |
+| 2 | [Tracking, zones and queue analytics](exercises/02-tracking-zones/) | [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2), [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet) | ZoneMetric |
+| 3 | [Multi-camera tracking on the floor plan](exercises/03-mtmc/) | [NVIDIA ReIdentificationNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/reidentificationnet), [NVIDIA PhysicalAI-SmartSpaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces) footage | ShopperPath |
+| 4 | [Shelf detection and planogram compliance](exercises/04-shelf/) | Grounding DINO, [NVIDIA Retail Object Recognition](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/retail_object_recognition) (optional) | ShelfObservation, Evidence |
+| 5 | [Loss prevention verification](exercises/05-lp-verify/) | [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard) ([NVIDIA Cosmos Reason](https://docs.nvidia.com/cosmos/latest/reason2/) when available) | Incident, Evidence |
+| 6 | [Video search and an MCP server](exercises/06-search/) | [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2) or [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard), [NVIDIA NeMo Retriever](https://docs.api.nvidia.com/nim/reference/nvidia-llama-3_2-nv-embedqa-1b-v2), [NVIDIA Nemotron 3 Ultra](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/modelcard), [NVIDIA PhysicalAI-SmartSpaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces) footage | Evidence |
 
 ## Moving to a newer OISS
 

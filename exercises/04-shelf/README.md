@@ -13,12 +13,6 @@
   `grounding-dino` extra; ONNX Runtime (Core ML or CUDA) for Retail Object Recognition; OpenCV, NumPy,
   the Foxglove SDK for MCAP recordings, and the OISS validator.
 
-Check published shelf photos against a planogram, the way a store's fixed shelf cameras do,
-and publish what they find as OISS `ShelfObservation` records: on-shelf availability (in
-stock, low stock, out of stock), the fill level of each facing, and misplaced items, with an
-`Evidence` record behind every exception. The detection runs on your Mac with Grounding DINO,
-the open model behind NVIDIA's NV Grounding DINO.
-
 ```text
 shelf photo (Supermarket Shelves, one gondola section per photo)
   -> planogram from the dataset's own boxes: shelves from price-tag rows, a facing per tag,
@@ -33,9 +27,8 @@ shelf photo (Supermarket Shelves, one gondola section per photo)
      for every low, empty or misplaced read, in an OISS store day for store lab-shelves
 ```
 
-In Metropolis terms this is the Few-Shot Product Recognition workflow: detect, embed, match to
-reference images. It stands in for the OISS demo's in-house shelf cameras, which the demo
-already describes as running on Metropolis.
+In the OISS demo, this is the store's own fixed shelf cameras, which the demo describes as built
+on Metropolis.
 
 ## What you'll learn
 
@@ -61,7 +54,7 @@ already describes as running on Metropolis.
 The photos don't say which products they show, so every item gets a made-up GS1 02 number
 and every record is marked `synthetic: true`, as the OISS identifiers spec asks for test data.
 
-## Setup on your Mac
+## Setup
 
 From the repo root, after the setup in the main README:
 
@@ -105,11 +98,11 @@ uv sync --extra grounding-dino
 ```
 
 The first run downloads the model, `IDEA-Research/grounding-dino-tiny` (Apache 2.0, about
-700 MB), from Hugging Face into its usual cache. It runs on the Mac's GPU through PyTorch's
-MPS backend (`--device cpu` to compare). `--model IDEA-Research/grounding-dino-base` is the
+700 MB), from Hugging Face into its usual cache. It runs on a Mac's GPU through PyTorch's
+MPS backend, or on an NVIDIA GPU through CUDA (`--device` picks one, and `--device cpu` compares). `--model IDEA-Research/grounding-dino-base` is the
 larger, slower version.
 
-NVIDIA's own versions don't run here: the hosted NV Grounding DINO and Retail Object
+NVIDIA's own versions don't run here: the hosted NV-Grounding-DINO and Retail Object
 Detection endpoints on build.nvidia.com are deprecated, and the TAO Grounding DINO model runs
 only in TAO Toolkit or TensorRT.
 
@@ -185,7 +178,7 @@ The archive can go once the script says `done`.
    ```
 
 Each run writes to `out/04-shelf/<detector>/` (`--out` picks another folder), laid out
-like exercises 1-3:
+like exercises 1 to 3:
 
 - `oiss/`: the OISS output, OISS 0.3. `index.json` lists the days, and
   `lab-shelves/2026-11-17/` is the store day: `store-layout.json` (the planogram as OISS
@@ -219,27 +212,22 @@ Open `out/04-shelf/grounding-dino/mcap/shelves.mcap`, then import
 status color) drawn over it, and the ShelfObservation records from
 `/oiss/shelf_observations` on the right.
 
-## In the OISS demo
+## In the OISS Explorer
 
-Copy the day into a local OISS checkout to see the facings colored on the floor plan:
+Open the [OISS Explorer](https://open-intelligent-store.netlify.app/explorer/), choose **Open a day
+folder** and pick `out/04-shelf/grounding-dino/oiss/lab-shelves/`, which holds the store day and the
+evidence crops. The records stay in your browser. The OISS demo replays only its own built-in day,
+so a lab day doesn't open there yet.
 
-```sh
-cp -R out/04-shelf/grounding-dino/oiss/lab-shelves <oiss>/web/public/data/
-```
+## Not included
 
-The demo's loader hasn't been tried on a store other than demo-001 yet, so treat this as an
-experiment.
-
-## What's not here yet
-
-- The stretch from the plan: reading each price tag with Cosmos Reason as `tagPrice`, with
+- Price checks: reading each shelf tag with a Cosmos Reason model as `tagPrice`, with
   `systemPrice` from the planogram file, to flag `price_mismatch`. NVIDIA's hosted Cosmos
   API is off for now.
 - NV-CLIP, the obvious hosted embedding, is deprecated on build.nvidia.com, so item matching
   uses Retail Object Recognition locally, or the color baseline.
-- Grounding DINO is tested in CI against a stand-in model, and was run end to end on a small
-  randomly initialized one. It hasn't been run with the real weights yet; step 2 above is
-  that first run.
+- Grounding DINO is tested in CI against a stand-in model and on a small randomly initialized
+  one, not with the real weights.
 
 ## How the pieces fit
 
