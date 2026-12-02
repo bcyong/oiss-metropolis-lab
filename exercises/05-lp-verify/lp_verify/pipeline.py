@@ -93,9 +93,12 @@ def run(
     blur_mode: str = "faces",
     progress: Callable[[str], None] = print,
 ) -> tuple[list[Outcome], Path]:
-    """Verify every candidate and write the lab-lp day under out/. Returns outcomes and the day folder."""
+    """Verify every candidate and write a run the way exercises 1 to 3 do: the lab-lp day and its
+    evidence clips under out/oiss/, the report and logs under out/reports/. Returns outcomes and
+    the day folder."""
     day = store.new_day()
-    store_dir = out / store.STORE
+    oiss = out / "oiss"
+    store_dir = oiss / store.STORE
     outcomes: list[Outcome] = []
     for i, c in enumerate(candidates):
         when = store.slot(i, len(candidates))
@@ -124,12 +127,13 @@ def run(
         progress(f"[{i + 1}/{len(candidates)}] {c.source} {c.clip_id}: {word}" + (f" -> {o.incident_id}" if o.incident_id else ""))
         outcomes.append(o)
 
-    folder = day.write(out)
-    _write_logs(outcomes, out, checker)
+    folder = day.write(oiss)
+    _write_logs(outcomes, out / "reports", checker)
     return outcomes, folder
 
 
 def _write_logs(outcomes: list[Outcome], out: Path, checker: Checker) -> None:
+    out.mkdir(parents=True, exist_ok=True)
     alerts, review = [], []
     for o in outcomes:
         c, v = o.candidate, o.verdict

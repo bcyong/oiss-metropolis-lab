@@ -33,8 +33,9 @@ Every record goes into one OISS store day, `lab-lp` on 2026-11-24, at privacy cl
 - Privacy by construction: faces are blurred before any frame is stored or sent to a hosted model,
   the summary never describes a person, and an Incident is a signal, not an accusation
   (`lp_verify/redact.py`, `lp_verify/faces.py`, `lp_verify/store.py`).
-- Where OISS v0.2 runs out: there is no field for the trigger or the model's reasoning, so they go
-  to `alerts.jsonl` beside the store day. That's a v0.2 proposal once you've felt the need.
+- Where OISS runs out: an Incident has no field for the trigger or the model's reasoning, so they
+  go to `alerts.jsonl` beside the store day. OISS 0.3's Annotation, a `second_look` on the
+  Incident, could carry the VLM's answer as its own record; this exercise doesn't write one yet.
 
 ## What's in this folder
 
@@ -42,8 +43,8 @@ Every record goes into one OISS store day, `lab-lp` on 2026-11-24, at privacy cl
 - `fetch/`: download scripts for the three datasets.
 - `tests/`: the tests CI runs, on small clips the tests make themselves.
 
-Downloads and output go to the repo's shared `data/`, `models/` and `out/` folders, which git
-ignores, as in every exercise.
+Downloads go to the repo's shared `data/` and `models/` folders and output to `out/05-lp-verify/`,
+which git ignores, as in every exercise.
 
 ## Setup on your Mac
 
@@ -130,33 +131,48 @@ uv run python -m lp_verify verify --limit 5 --controls 3 --provider coreml
 And the full run, with a Foxglove recording:
 
 ```sh
-uv run python -m lp_verify verify --provider coreml --mcap out/lp-verify/lp.mcap
+uv run python -m lp_verify verify --provider coreml --mcap
 ```
 
-Answers are cached in `out/lp-verify/vlm-cache/`, so a rerun is free. `--vlm replay` uses only the
+Answers are cached in `out/05-lp-verify/cache/vlm/`, so a rerun is free. `--vlm replay` uses only the
 cache and `--vlm off` skips the VLM to show the trigger alone. `--blur people` blurs whole people
 instead of faces and heads.
 
 Validate the store day:
 
 ```sh
-uv run oiss-validate out/lp-verify/lab-lp/2026-11-24/store-layout.json out/lp-verify/lab-lp/2026-11-24/*.jsonl
+uv run oiss-validate out/05-lp-verify/nemotron-3-nano-omni-30b-a3b-reasoning/oiss/lab-lp/2026-11-24/store-layout.json out/05-lp-verify/nemotron-3-nano-omni-30b-a3b-reasoning/oiss/lab-lp/2026-11-24/*.jsonl
 ```
 
 ## What you get
 
-Under `out/lp-verify/`:
+Everything goes under `out/05-lp-verify/<vlm>/`, laid out as in exercises 1 to 3, where `<vlm>` is
+the VLM model's name, such as `nemotron-3-nano-omni-30b-a3b-reasoning`, or `no-vlm` with `--vlm off`
+(`--out` picks another folder). The run ends by printing where it wrote:
 
-- `lab-lp/2026-11-24/`: the OISS store day, `incidents.jsonl` and `evidence.jsonl` with the layout.
-- `lab-lp/evidence/2026-11-24/`: the blurred clips the Evidence records point to.
-- `report.md`: precision without the VLM (every candidate an Incident), with it, and its recall,
-  per dataset. `poselift-report.md` is the trigger's own score.
-- `feed.html`: the alert feed. Each alert shows the blurred clip or frame, the trigger, the
+```
+out/05-lp-verify/nemotron-3-nano-omni-30b-a3b-reasoning/
+  oiss/          index.json and lab-lp/ (2026-11-24/ with the records, evidence/2026-11-24/ with the clips)
+  reports/       report.md, feed.html, alerts.jsonl and review-log.jsonl
+  mcap/          lp-verify.mcap and lp-verify.layout.json (with --mcap)
+```
+
+- `oiss/lab-lp/2026-11-24/`: the OISS 0.3 store day, `incidents.jsonl` and `evidence.jsonl` with
+  the layout. Incidents and Evidence carry `loss_prevention` as their source kind.
+- `oiss/lab-lp/evidence/2026-11-24/`: the blurred clips the Evidence records point to.
+- `reports/report.md`: precision without the VLM (every candidate an Incident), with it, and its
+  recall, per dataset.
+- `reports/feed.html`: the alert feed. Each alert shows the blurred clip or frame, the trigger, the
   verdict, the reason and the Incident it became. Open it in a browser.
-- `alerts.jsonl` and `review-log.jsonl`: every candidate with its trigger and the VLM's answer,
-  and the ones it didn't back.
-- `lp.mcap`: in Foxglove, `/lp/frames` with the VLM's point on `/lp/point` and each alert on
-  `/lp/alerts`.
+- `reports/alerts.jsonl` and `reports/review-log.jsonl`: every candidate with its trigger and the
+  VLM's answer, and the ones it didn't back.
+- `mcap/`: with `--mcap`, `/lp/frames` with the VLM's point on `/lp/point` and each alert on
+  `/lp/alerts`. `--mcap` on its own records here, or give it a folder. In Foxglove, open the `.mcap`,
+  then import the `.layout.json` beside it from the Layouts menu: the frames on the left, the alerts
+  on the right.
+
+`poselift` writes the trigger's own score to `out/05-lp-verify/poselift/reports/`:
+`poselift-report.md` and `poselift-alerts.tsv`.
 
 ## Talking points
 

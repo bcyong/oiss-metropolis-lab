@@ -206,6 +206,13 @@ class Checker:
     def name(self) -> str:
         return MODEL_NAMES.get(self.model, self.model)
 
+    @property
+    def folder(self) -> str:
+        """The run's folder under out/05-lp-verify/: the model's own name, or no-vlm with the VLM off."""
+        if self.mode == "off":
+            return "no-vlm"
+        return re.sub(r"[^a-z0-9.]+", "-", self.model.rsplit("/", 1)[-1].lower()).strip("-.") or "vlm"
+
     def ask(self, prompt: str, frames: list[np.ndarray], min_takes: int | None = None) -> Verdict | None:
         if self.mode == "off":
             return None

@@ -2,11 +2,14 @@
 
 feed.html lists every candidate: its blurred clip or a blurred frame, the trigger, the
 VLM's verdict and reason, the point it marked, and the Incident id when one was written.
-Open it from out/lp-verify/ in a browser. It stays on your disk: it shows dataset footage.
+It goes in a run's reports/ folder beside report.md, and plays the evidence clips from the run's
+oiss/ folder. Open it in a browser. It stays on your disk: it shows dataset footage.
 
 The MCAP holds, per candidate, the blurred sampled frames on /lp/frames with the VLM's point
 on /lp/point, and the alert line as JSON on /lp/alerts, so Foxglove shows the same alert
-next to the frames it judged.
+next to the frames it judged. write_layout() saves a Foxglove layout beside it, in the app's
+own layout file format, as exercises 1 to 3 do: the frames with the point on the left, the
+alerts on the right. Import it from the Layouts menu.
 """
 
 from __future__ import annotations
@@ -23,13 +26,14 @@ from .store import DATE, STORE
 
 
 def write_feed(outcomes: list[Outcome], out: Path) -> Path:
+    """Write feed.html and its thumbnails under out, a run's reports/ folder."""
     thumbs = out / "feed"
     thumbs.mkdir(parents=True, exist_ok=True)
     cards = []
     for o in outcomes:
         c, v = o.candidate, o.verdict
         if o.evidence_id:
-            media = f'<video controls muted loop src="{STORE}/evidence/{DATE}/{o.evidence_id}.mp4"></video>'
+            media = f'<video controls muted loop src="../oiss/{STORE}/evidence/{DATE}/{o.evidence_id}.mp4"></video>'
         else:
             idx = (v.point or {}).get("frame", 0) if v else 0
             frame = o.frames[min(idx, len(o.frames) - 1)][1] if o.frames else None
@@ -98,4 +102,28 @@ def write_mcap(outcomes: list[Outcome], path: Path) -> Path:
             log_time=int(o.when.timestamp() * 1e9),
         )
     writer.close()
+    return path
+
+
+def layout() -> dict:
+    """A Foxglove layout, in the file format the app's Layouts menu imports and exports."""
+    raw = {"diffEnabled": False, "diffMethod": "custom", "diffTopicPath": "", "showFullMessageForDiff": False, "expansion": "all"}
+    return {
+        "configById": {
+            "Image!frames": {
+                "foxglovePanelTitle": "Blurred frames sent to the VLM, with the item it marked",
+                "imageMode": {"imageTopic": "/lp/frames", "annotations": {"/lp/point": {"visible": True}}},
+            },
+            "RawMessages!alerts": {**raw, "topicPath": "/lp/alerts", "foxglovePanelTitle": "Alert: trigger, verdict and Incident"},
+        },
+        "globalVariables": {},
+        "userNodes": {},
+        "playbackConfig": {"speed": 1},
+        "layout": {"direction": "row", "first": "Image!frames", "second": "RawMessages!alerts", "splitPercentage": 65},
+    }
+
+
+def write_layout(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(layout(), indent=2) + "\n")
     return path

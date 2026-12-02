@@ -2,8 +2,8 @@ import json
 
 from lab.oiss import check
 from lp_verify import pipeline, retailaction, store
-from lp_verify.feed import write_feed, write_mcap
-from lp_verify.vlm import Checker
+from lp_verify.feed import write_feed, write_layout, write_mcap
+from lp_verify.vlm import DEFAULT_MODEL, Checker
 from lp_fixture import face_detector, intel_dataset, retailaction_dataset
 
 
@@ -28,32 +28,39 @@ def test_end_to_end_writes_valid_oiss_and_logs(tmp_path):
         cands, out=out, detector=face_detector, detector_model={"name": "NVIDIA PeopleNet", "version": "test"},
         checker=checker, frames_per_clip=4, progress=lambda _: None,
     )
-    assert folder == out / store.STORE / store.DATE
+    assert folder == out / "oiss" / store.STORE / store.DATE
     # Every clip got a yes from the fake VLM, so five Incidents, each with its Evidence.
     incidents = [json.loads(line) for line in (folder / "incidents.jsonl").read_text().splitlines()]
     evidence = [json.loads(line) for line in (folder / "evidence.jsonl").read_text().splitlines()]
     assert len(incidents) == len(evidence) == 5
     for rec in incidents + evidence + [json.loads((folder / "store-layout.json").read_text())]:
         check(rec)
+        assert rec["oissversion"] == "0.3"
         assert rec["oissprivacy"] in ("restricted", "operational")
+    assert {r["data"]["provenance"]["sourceKind"] for r in incidents + evidence} == {"loss_prevention"}
     first = incidents[0]["data"]
     assert first["status"] == "open" and first["evidence"] == [evidence[0]["id"]]
     assert "woman" not in first["summary"].lower()  # the VLM's words about a person never reach OISS
     assert {i["data"]["incidentType"] for i in incidents} == {"other", "shelf_sweep"}
     ev = evidence[0]["data"]
     assert ev["redaction"] == "people_blurred" and ev["accessRoles"] == ["asset_protection", "store_manager"]
-    assert (out / store.STORE / ev["uri"]).exists()
+    assert (out / "oiss" / store.STORE / ev["uri"]).exists()
     assert ev["retainUntil"].startswith("2027-02-22")  # 90 days
 
-    alerts = [json.loads(line) for line in (out / "alerts.jsonl").read_text().splitlines()]
+    reports = out / "reports"
+    alerts = [json.loads(line) for line in (reports / "alerts.jsonl").read_text().splitlines()]
     assert len(alerts) == 5 and alerts[3]["trigger"]["incidentType"] == "shelf_sweep" and alerts[3]["vlm"]["takes"] == 3
-    assert (out / "review-log.jsonl").read_text() == ""
-    report = (out / "report.md").read_text()
+    assert (reports / "review-log.jsonl").read_text() == ""
+    report = (reports / "report.md").read_text()
     assert "| intel | 3 | 33% (1 of 3) | 33% (1 of 3) | 100% (1 of 1) |" in report
     assert "| retailaction | 2 | 50% (1 of 2) | 50% (1 of 2) | 100% (1 of 1) |" in report
 
-    assert "inc-2026-11-24-001" in write_feed(outcomes, out).read_text()
-    assert write_mcap(outcomes, tmp_path / "lp.mcap").stat().st_size > 0
+    feed = write_feed(outcomes, reports)
+    assert "inc-2026-11-24-001" in feed.read_text()
+    assert (feed.parent / "../oiss" / store.STORE / ev["uri"]).exists()  # the feed plays the evidence clips from oiss/
+    assert write_mcap(outcomes, out / "mcap" / "lp-verify.mcap").stat().st_size > 0
+    layout = json.loads(write_layout(out / "mcap" / "lp-verify.layout.json").read_text())
+    assert layout["configById"]["Image!frames"]["imageMode"]["imageTopic"] == "/lp/frames"
 
 
 def test_clips_fit_in_one_store_day():
@@ -73,5 +80,11 @@ def test_no_verdict_goes_to_the_review_log_only(tmp_path):
         checker=Checker(out / "cache", mode="live", transport=says_no), progress=lambda _: None,
     )
     assert (folder / "incidents.jsonl").read_text() == "" and (folder / "evidence.jsonl").read_text() == ""
-    assert len((out / "review-log.jsonl").read_text().splitlines()) == 3
-    assert not (out / store.STORE / "evidence").exists()  # nothing is stored for a no
+    assert len((out / "reports" / "review-log.jsonl").read_text().splitlines()) == 3
+    assert not (out / "oiss" / store.STORE / "evidence").exists()  # nothing is stored for a no
+
+
+def test_run_folder_is_named_for_the_vlm(tmp_path):
+    assert Checker(tmp_path, DEFAULT_MODEL, mode="replay").folder == "nemotron-3-nano-omni-30b-a3b-reasoning"
+    assert Checker(tmp_path, "nvidia/cosmos3-nano-reasoner", mode="replay").folder == "cosmos3-nano-reasoner"
+    assert Checker(tmp_path, mode="off").folder == "no-vlm"

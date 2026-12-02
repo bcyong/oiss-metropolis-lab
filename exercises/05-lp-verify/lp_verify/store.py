@@ -20,6 +20,7 @@ SPACING = timedelta(minutes=4)
 ZONE = "sales-floor"
 RETENTION = timedelta(days=90)
 ACCESS_ROLES = ["asset_protection", "store_manager"]
+SOURCE_KIND = "loss_prevention"  # OISS 0.3's provenance.sourceKind for the Incidents and their Evidence
 CAMERAS = {
     "intel": "cam-aisle",  # Intel clips: wall-mounted, angled views of shoppers
     "retailaction": "cam-shelf-top",  # RetailAction: ceiling camera looking down at a shelf
@@ -31,6 +32,7 @@ def layout() -> dict:
         "StoreLayout",
         store=STORE,
         device="layout",
+        source_kind="space_planning",
         id=f"map-{STORE}-{DATE}",
         subject=STORE,
         time=OPEN - timedelta(hours=3),
@@ -67,6 +69,7 @@ def evidence(*, id: str, camera: str, start: datetime, seconds: float, sha256: s
         "Evidence",
         store=STORE,
         device="evidence",
+        source_kind=SOURCE_KIND,
         id=id,
         subject=id,
         time=win["end"],
@@ -90,6 +93,7 @@ def incident(*, id: str, incident_type: str, camera: str, start: datetime, secon
         "Incident",
         store=STORE,
         device=camera,
+        source_kind=SOURCE_KIND,
         id=id,
         subject=id,
         time=win["end"],

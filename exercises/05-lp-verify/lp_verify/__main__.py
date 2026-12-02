@@ -11,7 +11,8 @@ from . import intel, poselift, retailaction
 
 ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
 DATA = ROOT / "data"
-OUT = ROOT / "out" / "lp-verify"
+OUT = ROOT / "out" / "05-lp-verify"  # everything this exercise writes
+RECORD = "default"  # --mcap with no folder: record to <out>/mcap
 
 
 def cmd_poselift(args: argparse.Namespace) -> int:
@@ -25,7 +26,7 @@ def cmd_poselift(args: argparse.Namespace) -> int:
     result, alerts = poselift.score(videos, rule)
     text = poselift.report(result, rule)
     print(text)
-    out = Path(args.out)
+    out = Path(args.out) / "reports"
     out.mkdir(parents=True, exist_ok=True)
     (out / "poselift-report.md").write_text(text)
     (out / "poselift-alerts.tsv").write_text(
@@ -37,7 +38,7 @@ def cmd_poselift(args: argparse.Namespace) -> int:
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
-    from .feed import write_feed, write_mcap
+    from .feed import write_feed, write_layout, write_mcap
     from .pipeline import intel_candidates, retailaction_candidates, run
     from .vlm import Checker
 
@@ -53,18 +54,24 @@ def cmd_verify(args: argparse.Namespace) -> int:
     from .faces import FaceDetector
 
     detector = FaceDetector(args.provider, Path(args.model) if args.model else None)
-    out = Path(args.out)
-    checker = Checker(out / "vlm-cache", args.vlm_model, args.vlm)
+    checker = Checker(OUT / "cache" / "vlm", args.vlm_model, args.vlm)
+    out = Path(args.out) if args.out else OUT / checker.folder
     print(f"{len(candidates)} candidates; faces blurred with {detector.name}; verdicts from {checker.name} ({args.vlm})")
     outcomes, folder = run(
         candidates, out=out, detector=detector, detector_model=detector.provenance,
         checker=checker, frames_per_clip=args.frames, blur_mode=args.blur,
     )
-    write_feed(outcomes, out)
-    if args.mcap:
-        write_mcap(outcomes, Path(args.mcap))
-    print((out / "report.md").read_text())
-    print(f"OISS day: {folder}\nAlert feed: {out / 'feed.html'}\nReview log: {out / 'review-log.jsonl'}")
+    reports = out / "reports"
+    write_feed(outcomes, reports)
+    mcap = out / "mcap" if args.mcap == RECORD else Path(args.mcap) if args.mcap else None
+    if mcap is not None:
+        path = write_mcap(outcomes, mcap / "lp-verify.mcap")
+        layout = write_layout(mcap / "lp-verify.layout.json")
+        print(f"recording: {path} (Foxglove layout: {layout.name})")
+    print((reports / "report.md").read_text())
+    print(f"OISS day: {folder}\nAlert feed: {reports / 'feed.html'}\nReview log: {reports / 'review-log.jsonl'}")
+    print(f"output: {out} (OISS records and evidence clips in oiss/, the report, logs and feed in reports/"
+          + (", the recording in mcap/)" if mcap == out / "mcap" else ")"))
     return 0
 
 
@@ -96,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
 
     a = sub.add_parser("poselift", help="score the reach-then-conceal pose rule on PoseLift")
     a.add_argument("--data", default=str(DATA / "poselift"))
-    a.add_argument("--out", default=str(OUT))
+    a.add_argument("--out", default=str(OUT / "poselift"), help="default out/05-lp-verify/poselift; the report goes in its reports/")
     for f in fields(poselift.Rule):
         a.add_argument(f"--{f.name.replace('_', '-')}", dest=f.name, type=type(f.default), default=None, help=f"default {f.default}")
     a.set_defaults(fn=cmd_poselift)
@@ -115,8 +122,8 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--vlm-model", default=None, help="default: $NVIDIA_VISION_MODEL or Nemotron 3 Nano Omni")
     v.add_argument("--model", default=None, help="PeopleNet .onnx (default: the first under models/peoplenet/)")
     v.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
-    v.add_argument("--mcap", default=None, help="also write an MCAP for Foxglove here")
-    v.add_argument("--out", default=str(OUT))
+    v.add_argument("--mcap", nargs="?", const=RECORD, default=None, help="also record for Foxglove, with a layout beside it, to <out>/mcap or the folder given")
+    v.add_argument("--out", default=None, help="default out/05-lp-verify/<vlm>: the VLM model's name, or no-vlm with --vlm off")
     v.set_defaults(fn=cmd_verify)
 
     i = sub.add_parser("inspect", help="what models and data were found")
