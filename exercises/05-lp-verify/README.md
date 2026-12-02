@@ -1,5 +1,16 @@
 # Exercise 5: Loss prevention verification
 
+- **Goal:** turn suspicious moments in store video into OISS `Incident` records a person can review, each
+  with a face-blurred clip as `Evidence`, while keeping false alarms away from asset protection.
+- **Key technologies:** [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), a TAO pretrained model from the NGC catalog, finds the faces to
+  blur. [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard) on build.nvidia.com verifies each alert, or an
+  [NVIDIA Cosmos Reason](https://docs.nvidia.com/cosmos/latest/reason2/) model when available.
+- **Metropolis counterpart:** the alerts flow in the Video Search and Summarization (VSS) blueprint, where
+  computer vision triggers a VLM check.
+- **Other libraries:** ONNX Runtime (Core ML or CUDA), OpenCV for blurring and clips, NumPy for pose
+  features, the standard library's HTTP client for NVIDIA's OpenAI-compatible API, the Foxglove SDK for MCAP
+  recordings, and the OISS validator.
+
 Turn suspicious moments in store video into OISS `Incident` records a person can review, without
 flooding asset protection with false alarms. Cheap rules flag candidates, a vision language model
 (VLM) hosted by NVIDIA checks each one, and only the ones it backs become Incidents, each with a

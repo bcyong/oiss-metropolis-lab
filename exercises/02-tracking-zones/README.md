@@ -1,5 +1,15 @@
 # Exercise 2: Tracking, zones and queue analytics
 
+- **Goal:** follow each shopper across the store floor and turn the tracks into the numbers a store manager
+  acts on (traffic, dwell time by zone, checkout queue length and wait), published as OISS `ZoneMetric` records.
+- **Key technologies:** [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2) and [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), TAO pretrained person
+  detectors from the NGC catalog, shared with exercise 1.
+- **Metropolis counterpart:** DeepStream's `nvtracker`, `nvdsanalytics` and `nvmsgbroker`, and the Occupancy
+  Analytics reference workflow, mapped in [What DeepStream would do](#what-deepstream-would-do).
+- **Other libraries:** ONNX Runtime (Core ML or CUDA), OpenCV, NumPy for ByteTrack, the Kalman filter and the
+  Hungarian matcher, the Foxglove SDK for MCAP recordings, an MQTT publisher built on the standard library,
+  and the OISS validator.
+
 Exercise 1 counts how many people are on the floor. This exercise follows each shopper as they move,
 which gives the numbers a store manager acts on: how many shoppers came in, how long they stayed in
 each zone, how long the checkout line is and how long people wait in it. It writes them as

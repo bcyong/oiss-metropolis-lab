@@ -1,5 +1,17 @@
 # Exercise 6: Video search and an MCP server
 
+- **Goal:** answer plain-English questions about hours of store video with citations to OISS records and
+  clips, and serve that search to any agent over MCP.
+- **Key technologies:** [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet) or [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2), TAO pretrained models from
+  the NGC catalog, blur and count people. On build.nvidia.com, [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard) captions each
+  chunk, [NVIDIA NeMo Retriever](https://docs.api.nvidia.com/nim/reference/nvidia-llama-3_2-nv-embedqa-1b-v2) (`llama-3.2-nv-embedqa-1b-v2`, NVIDIA's embedding model built on
+  Meta's Llama 3.2 1B) embeds the captions, and [NVIDIA Nemotron 3 Ultra](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/modelcard) answers through the
+  MCP tools. Part of the footage is [NVIDIA PhysicalAI-SmartSpaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces).
+- **Metropolis counterpart:** the Video Search and Summarization (VSS) blueprint at lab scale, mapped in the
+  table below.
+- **Other libraries:** ONNX Runtime (Core ML or CUDA), OpenCV, NumPy, SQLite for the vector index, `httpx`,
+  the MCP Python SDK, `huggingface_hub`, and the OISS validator.
+
 Ask plain-English questions about hours of store video and get answers that cite OISS records
 and clips, the way Ask the store in the OISS demo does for records. This is NVIDIA's Video Search
 and Summarization (VSS) blueprint at lab scale, on a Mac with NVIDIA's hosted models, and it puts

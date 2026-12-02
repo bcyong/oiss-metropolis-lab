@@ -1,5 +1,18 @@
 # Exercise 4: Shelf detection and planogram compliance
 
+- **Goal:** check shelf photos against a planogram the way fixed shelf cameras do, and publish on-shelf
+  availability, fill level and misplaced items as OISS `ShelfObservation` records, with `Evidence` behind
+  every exception.
+- **Key technologies:** [NVIDIA Retail Object Recognition](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/retail_object_recognition), a TAO pretrained model from the NGC catalog,
+  matches each product to its planogram item when run with `--embedder retail-recognition`. The default
+  is a color signature that needs no model. NVIDIA's hosted [NV-Grounding-DINO](https://build.nvidia.com/nvidia/nv-grounding-dino/modelcard), its commercially
+  licensed Grounding DINO, is deprecated, so detection runs the open Grounding DINO release.
+- **Metropolis counterpart:** the Few-Shot Product Recognition workflow: detect, embed, match to reference
+  images.
+- **Other libraries:** Grounding DINO (IDEA Research) through Hugging Face Transformers and PyTorch, in the
+  `grounding-dino` extra; ONNX Runtime (Core ML or CUDA) for Retail Object Recognition; OpenCV, NumPy,
+  the Foxglove SDK for MCAP recordings, and the OISS validator.
+
 Check published shelf photos against a planogram, the way a store's fixed shelf cameras do,
 and publish what they find as OISS `ShelfObservation` records: on-shelf availability (in
 stock, low stock, out of stock), the fill level of each facing, and misplaced items, with an

@@ -81,15 +81,19 @@ One at a time, each in its own folder under `exercises/` with its code, tests an
 Code more than one exercise needs goes in `lab/`. Downloads go to the repo's `data/` and `models/`, which exercises share, and output to
 `out/`, one folder per exercise such as `out/01-people-detection/`, all of which git ignores.
 
-| # | Exercise | OISS records | Status |
-|---|----------|--------------|--------|
-| 1 | [People detection on store cameras](exercises/01-people-detection/) | ZoneMetric | Ready to run |
-| 2 | [Tracking, zones and queue analytics](exercises/02-tracking-zones/) | ZoneMetric | Ready to run |
-| 3 | [Multi-camera tracking on the floor plan](exercises/03-mtmc/) | ShopperPath | Ready to run |
-| 4 | [Shelf detection and planogram compliance](exercises/04-shelf/) | ShelfObservation, Evidence | Ready to run |
-| 5 | [Loss prevention verification](exercises/05-lp-verify/) | Incident, Evidence | Ready to run |
-| 6 | [Video search and an MCP server](exercises/06-search/) | Evidence | Ready to run |
-| 7 | DeepStream on a cloud GPU | ZoneMetric, ShopperPath | Not started |
+The NVIDIA models are TAO pretrained models from the NGC catalog, run locally, and Nemotron and NeMo
+Retriever models hosted on build.nvidia.com. Each exercise's README opens with its goal, the key
+technologies and other libraries it uses, and the Metropolis service it stands in for.
+
+| # | Exercise | Key technologies | OISS records | Status |
+|---|----------|------------------|--------------|--------|
+| 1 | [People detection on store cameras](exercises/01-people-detection/) | [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2), [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet) | ZoneMetric | Ready to run |
+| 2 | [Tracking, zones and queue analytics](exercises/02-tracking-zones/) | [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2), [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet) | ZoneMetric | Ready to run |
+| 3 | [Multi-camera tracking on the floor plan](exercises/03-mtmc/) | [NVIDIA ReIdentificationNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/reidentificationnet), [NVIDIA PhysicalAI-SmartSpaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces) footage | ShopperPath | Ready to run |
+| 4 | [Shelf detection and planogram compliance](exercises/04-shelf/) | Grounding DINO, [NVIDIA Retail Object Recognition](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/retail_object_recognition) (optional) | ShelfObservation, Evidence | Ready to run |
+| 5 | [Loss prevention verification](exercises/05-lp-verify/) | [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard) ([NVIDIA Cosmos Reason](https://docs.nvidia.com/cosmos/latest/reason2/) when available) | Incident, Evidence | Ready to run |
+| 6 | [Video search and an MCP server](exercises/06-search/) | [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2) or [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard), [NVIDIA NeMo Retriever](https://docs.api.nvidia.com/nim/reference/nvidia-llama-3_2-nv-embedqa-1b-v2), [NVIDIA Nemotron 3 Ultra](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/modelcard), [NVIDIA PhysicalAI-SmartSpaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces) footage | Evidence | Ready to run |
+| 7 | DeepStream on a cloud GPU | [NVIDIA DeepStream](https://docs.nvidia.com/metropolis/deepstream/dev-guide/), [NVIDIA TensorRT](https://developer.nvidia.com/tensorrt) (planned) | ZoneMetric, ShopperPath | Not started |
 
 ## Moving to a newer OISS
 

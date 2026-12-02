@@ -1,5 +1,14 @@
 # Exercise 1: People detection on store cameras
 
+- **Goal:** count the shoppers in each store zone from ceiling cameras, and publish the counts as OISS
+  `ZoneMetric` foot-traffic records, scored against a public dataset's hand-labeled shopper positions.
+- **Key technologies:** [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2) and [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), TAO pretrained person
+  detectors from the NGC catalog.
+- **Metropolis counterpart:** a DeepStream pipeline with `nvinfer` and `nvdsanalytics`, mapped step by step in
+  [What DeepStream would do](#what-deepstream-would-do).
+- **Other libraries:** ONNX Runtime (Core ML on a Mac, CUDA on an NVIDIA GPU), OpenCV, NumPy, `onnx` for a
+  one-time model rewrite, `huggingface_hub`, the Foxglove SDK for MCAP recordings, and the OISS validator.
+
 This exercise counts shoppers on a store floor from ceiling cameras, using NVIDIA's pretrained
 PeopleNet detectors. It writes the counts out as
 [OISS](https://github.com/bcyong/oiss) `ZoneMetric` records: for each zone and each one-minute
