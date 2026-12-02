@@ -106,3 +106,14 @@ def test_labels_that_make_no_box_are_counted(tmp_path):
     photo = load_shelves(root)[0]
     assert len(photo.products) == 29
     assert photo.dropped == {"fewer than two points": 1, "no area inside the photo": 1}
+
+
+def test_a_tag_boxed_twice_makes_one_facing(tmp_path):
+    from dataclasses import replace
+
+    photo = load_shelves(F.write_supervisely(tmp_path / "ds"))[0]
+    twice = replace(photo, prices=photo.prices + [photo.prices[3]])
+    plan = pg.build([twice])
+    assert len(plan.fixtures[0].facings) == len(pg.build([photo]).fixtures[0].facings)
+    layout = check(pg.store_layout(plan, T))
+    assert min(f["width"] for f in layout["data"]["facings"]) > 0

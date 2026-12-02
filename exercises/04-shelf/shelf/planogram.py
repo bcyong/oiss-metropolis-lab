@@ -120,12 +120,15 @@ def build_fixture(photo: ShelfPhoto, index: int, min_tag_gap: float = 0.0) -> Fi
     fx_id = f"sec-{index:02d}"
     fixture = Fixture(fx_id, photo.name, f"shelf-cam-{index:02d}", photo.width, photo.height)
     rows = tag_rows(photo.prices, photo.height)
+    # Tags closer than half a typical product (or min_tag_gap px) are two labels for one
+    # item, or one label boxed twice: keep the first, so no facing comes out narrower
+    # than an item.
+    merge = max(min_tag_gap, 0.5 * (median_width(photo.products) or 0.0))
     n = 0
     for level, row in enumerate(rows):
-        # Merge tags closer than min_tag_gap px: two labels for one item.
         tags: list[Box] = []
         for t in row:
-            if tags and t.x1 - tags[-1].x1 < min_tag_gap:
+            if tags and t.x1 - tags[-1].x1 < merge:
                 continue
             tags.append(t)
         top_of_tags = min(t.y1 for t in tags)
@@ -193,7 +196,7 @@ def store_layout(plan: Planogram, time: datetime) -> dict:
                     "id": f.id,
                     "shelf": f.shelf,
                     "sequence": f.sequence,
-                    "width": round(f.region.w / fx.width * SECTION_M, 3),
+                    "width": max(round(f.region.w / fx.width * SECTION_M, 3), 0.001),
                     "gtin": f.gtin,
                     "facings": max(f.units, 1),
                     "capacity": f.capacity,
