@@ -8,7 +8,7 @@
       -> points moved by a camera's learned correction, if given
       -> points merged across overlapping cameras
       -> people per zone per frame
-      -> ZoneMetric per zone per 1-minute window, written as an OISS store day
+      -> ZoneMetric per zone per window (1 minute unless --window says), written as an OISS store day
 plus, where the scenario has ground truth, a score against its floor tracks, and an MCAP
 recording for Foxglove.
 """
@@ -59,6 +59,7 @@ def run(
     zones_dir: Path | None = ZONES_DIR,
     ignore: IgnoreZones | None = None,
     offsets=None,
+    window: int = 60,
     log=print,
 ) -> list[ScenarioResult]:
     keys = {s.scene_key for s in scenarios}
@@ -78,7 +79,7 @@ def run(
         for scenario, start in zip(scenarios, scenario_starts(day_start, scenarios)):
             log(f"{scenario.name}: {len(scenario.cameras)} cameras from {start:%H:%M}")
             cams = {c.name: c for c in scenario.cameras}
-            series = OccupancySeries(zones, start, scenario.fps)
+            series = OccupancySeries(zones, start, scenario.fps, window=window)
             if mcap:
                 recorder = Recorder(recording_path(mcap, scenario.name))
             gt = scenario.ground_truth

@@ -24,7 +24,7 @@ from lab.detectors.ignore import (
 )
 from lab.detectors.models import SPECS, Detector, describe
 from lab.detectors.views import parse_rotations, with_views
-from lab.perceive.occupancy import Placement
+from lab.perceive.occupancy import Placement, check_window
 from lab.perceive.dataset import Scenario
 from .pipeline import run
 from .truth import markdown as truth_markdown, summarize as summarize_truth
@@ -34,6 +34,13 @@ from .sweep import sweep
 ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
 DATA = ROOT / "data" / "perceive"
 DEFAULT_START = "2026-11-17T09:00:00-08:00"
+
+
+def window_seconds(text: str) -> int:
+    try:
+        return check_window(int(text))
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -55,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--start", default=DEFAULT_START, help="lab-day time of the first scenario's first frame")
     r.add_argument("--mcap", type=Path, help="also record frames and boxes for Foxglove: out/people.mcap writes out/people-<testcase>.mcap per testcase")
     r.add_argument("--stride", type=int, default=1, help="use every Nth frame")
+    r.add_argument("--window", type=window_seconds, default=60, help="seconds per ZoneMetric window; must divide an hour, such as 10, 30 or 60")
     r.add_argument("--limit", type=int, help="stop after this many frames per scenario")
     r.add_argument("--anchor", choices=["center", "bottom"], default="center")
     r.add_argument("--height", type=float, default=0.9, help="meters above the floor the anchor is taken to be")
@@ -157,6 +165,7 @@ def _run(args) -> int:
             placement=Placement(args.anchor, args.height),
             ignore=IgnoreZones.load(args.ignore) if args.ignore else None,
             offsets=FloorOffsets.load(args.offsets) if args.offsets else None,
+            window=args.window,
         )
         for res in results:
             ms = sum(res.latency_ms) / max(len(res.latency_ms), 1)

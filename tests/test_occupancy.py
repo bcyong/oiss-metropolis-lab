@@ -80,3 +80,31 @@ def test_a_box_a_few_pixels_in_from_the_edge_is_still_cut_off():
     assert cut_off(Detection("person", 0.86, 9.0, 200, 260, 800), size)
     assert not cut_off(Detection("person", 0.86, 40.0, 200, 260, 800), size)
     assert not cut_off(Detection("person", 0.86, 9.0, 200, 260, 800), size, edge=4)
+
+
+def test_shorter_windows_split_the_clip_on_the_clock():
+    zones = [{"id": "z", "polygon": [{"x": 0, "y": 0}, {"x": 9, "y": 0}, {"x": 9, "y": 9}, {"x": 0, "y": 9}]}]
+    series = OccupancySeries(zones, datetime.fromisoformat("2026-11-17T09:00:00-08:00"), 1.0, window=10)
+    for f in range(27):
+        series.add(f, [FloorPoint(1, 1, 0.5, ("a",))] * (1 + f // 10))
+    recs = series.records(model={"name": "m", "version": "1"}, scenario="900")
+    assert [(r["data"]["window"]["start"][11:19], r["data"]["window"]["end"][11:19]) for r in recs] == [
+        ("09:00:00", "09:00:10"),
+        ("09:00:10", "09:00:20"),
+        ("09:00:20", "09:00:27"),
+    ]
+    assert [r["data"]["metrics"]["peakOccupancy"] for r in recs] == [1, 2, 3]
+    assert len({r["id"] for r in recs}) == 3
+    for r in recs:
+        check(r)
+
+
+def test_a_window_must_divide_an_hour():
+    import pytest
+
+    from lab.perceive.occupancy import check_window
+
+    assert check_window(15) == 15
+    for bad in (0, 7, 70, -10):
+        with pytest.raises(ValueError):
+            check_window(bad)

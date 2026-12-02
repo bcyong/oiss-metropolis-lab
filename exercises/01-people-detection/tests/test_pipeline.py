@@ -275,3 +275,19 @@ def test_truth_lists_each_track_and_the_shoppers_on_the_floor(scenario, capsys):
     assert s["onFloor"] == [(0, 9, 1), (10, fx.FRAMES - 1, 2)]
     assert main(["truth", fx.CASE, "--data", str(scenario.root)]) == 0
     assert "| 10-29 |" in capsys.readouterr().out
+
+
+def test_window_sets_how_long_each_zone_metric_covers(scenario, tmp_path):
+    out = tmp_path / "out"
+    run([scenario], fx.BlobDetector(), out, START, zones_dir=tmp_path / "no-zones", window=1, log=lambda *_: None)
+    lines = (out / "lab-tracking" / "2026-11-17" / "zone-metrics.jsonl").read_text().splitlines()
+    windows = [json.loads(line)["data"]["window"] for line in lines]
+    assert [(w["start"][11:19], w["end"][11:19]) for w in windows] == [("09:00:00", "09:00:01"), ("09:00:01", "09:00:02")]
+
+
+def test_window_option_refuses_one_that_does_not_divide_an_hour(capsys):
+    from people_detection.__main__ import main
+
+    with pytest.raises(SystemExit):
+        main(["run", fx.CASE, "--window", "70"])
+    assert "divides an hour" in capsys.readouterr().err

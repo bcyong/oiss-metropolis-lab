@@ -162,6 +162,10 @@ class OccupancySeries:
     frames: list[int] = field(default_factory=list)
     counts: dict[str, list[int]] = field(default_factory=dict)
     scores: dict[str, list[list[float]]] = field(default_factory=dict)
+    window: int = 60  # seconds per ZoneMetric window; must divide an hour, so windows line up with the clock
+
+    def __post_init__(self) -> None:
+        check_window(self.window)
 
     def add(self, frame_no: int, people: list[FloorPoint]) -> dict[str, int]:
         in_zone = zone_counts(people, self.zones)
@@ -174,18 +178,20 @@ class OccupancySeries:
     def time_of(self, frame_no: int) -> datetime:
         return self.start + timedelta(seconds=frame_no / self.fps)
 
-    def windows(self, minutes: int = 1) -> list[tuple[datetime, datetime, list[int]]]:
-        """(start, end, indexes into frames) per clock-aligned window. The last window ends
-        at the last frame's time, so a 27-second scenario gives one 27-second window."""
+    def windows(self, seconds: int | None = None) -> list[tuple[datetime, datetime, list[int]]]:
+        """(start, end, indexes into frames) per clock-aligned window, the series' own window
+        unless seconds is given. The last window ends at the last frame's time, so a 27-second
+        scenario gives one 27-second window at the 60-second default."""
         if not self.frames:
             return []
-        span = timedelta(minutes=minutes)
+        seconds = check_window(seconds or self.window)
+        span = timedelta(seconds=seconds)
         out: dict[datetime, list[int]] = {}
         for i, f in enumerate(self.frames):
             t = self.time_of(f)
-            floor = t.replace(second=0, microsecond=0)
-            floor -= timedelta(minutes=floor.minute % minutes)
-            out.setdefault(floor, []).append(i)
+            hour = t.replace(minute=0, second=0, microsecond=0)
+            into = int((t - hour).total_seconds()) // seconds * seconds
+            out.setdefault(hour + timedelta(seconds=into), []).append(i)
         result = []
         last = self.time_of(self.frames[-1] + 1)
         for ws, idx in sorted(out.items()):
@@ -195,10 +201,10 @@ class OccupancySeries:
         return result
 
     def records(
-        self, *, model: dict[str, str], scenario: str, minutes: int = 1
+        self, *, model: dict[str, str], scenario: str, seconds: int | None = None
     ) -> list[dict]:
         recs = []
-        for start, end, idx in self.windows(minutes):
+        for start, end, idx in self.windows(seconds):
             for zone in self.zones:
                 zid = zone["id"]
                 counts = [self.counts[zid][i] for i in idx]
@@ -226,6 +232,14 @@ class OccupancySeries:
                     )
                 )
         return recs
+
+
+def check_window(seconds: int) -> int:
+    """A ZoneMetric window in seconds: whole seconds that divide an hour (10, 15, 30, 60, 300...),
+    so every window starts on the clock and a day's windows from different runs line up."""
+    if not isinstance(seconds, int) or seconds < 1 or 3600 % seconds:
+        raise ValueError(f"window must be a whole number of seconds that divides an hour, such as 10, 30 or 60; got {seconds!r}")
+    return seconds
 
 
 def _iso(t: datetime) -> str:

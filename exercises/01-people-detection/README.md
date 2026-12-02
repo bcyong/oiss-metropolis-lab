@@ -49,7 +49,7 @@ each step to its Metropolis counterpart.
 5. **Count.** People are counted in each zone, every frame. By default the store has one zone,
    `sales-floor`, over the whole tracked area. A zone file in `zones/` can split it into aisles
    (see [Things to try](#things-to-try)).
-6. **Publish.** Each one-minute window becomes one `ZoneMetric` record per zone. Its `avgOccupancy`
+6. **Publish.** Each one-minute window (`--window` changes it) becomes one `ZoneMetric` record per zone. Its `avgOccupancy`
    and `peakOccupancy` are the mean and maximum per-frame count, and its `confidence` is the mean
    detection score of the people counted. Each record is an OISS v0.2 CloudEvents envelope, checked
    against the OISS schemas as it's written. The records are saved as a store day: a
@@ -211,6 +211,10 @@ dates. Output goes to `out/peoplenet-transformer/`:
   recording per testcase, each with its layout beside it, so neither has a gap where the lab day
   moves from one clip to the next.
 
+Both clips are under a minute, so the store day holds three records: the `StoreLayout` and one
+`ZoneMetric` per testcase. For more, add `--window 10` to the command: each record then covers ten
+seconds, giving three for 006 and four for 007, eight records in all.
+
 The records were validated as they were written. To check them again with the OISS validator:
 
 ```sh
@@ -255,6 +259,7 @@ isn't in the tracks, and the lab's boxes on them count against its precision.
 | `--provider` | `cpu` | `coreml` on a Mac, `cuda` with an NVIDIA GPU |
 | `--limit N` | whole clip | stop after N frames per testcase |
 | `--stride N` | 1 | use every Nth frame |
+| `--window SECONDS` | 60 | how long each `ZoneMetric` covers; must divide an hour, such as 10, 30 or 60 |
 | `--threshold` | the model's own | person score cut-off (0.5 for the transformer, 0.4 for PeopleNet) |
 | `--mcap PATH` | none | also write a Foxglove recording per testcase, `PATH` with `-<testcase>` added to its name |
 | `--ignore PATH` | none | drop boxes in learned ignore zones (see below) |
