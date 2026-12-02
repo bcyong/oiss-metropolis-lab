@@ -74,6 +74,14 @@ product. A few photos have no price tags at all, and on some tilted ones the tag
 too many shelves, so most facings come out empty. `run` takes the first five marked photos
 unless you name photos yourself. The reader takes Supervisely, COCO or Pascal VOC labels.
 
+That's all step 1 needs. The rest is optional, and each piece adds one thing:
+
+| Download | What it adds | Used in | Size | Skip it and |
+|---|---|---|---|---|
+| Grounding DINO | A real detector: finds products and empty shelf in the pixels, instead of reading the dataset's boxes | Steps 2 to 5 | About 1.3 GB (PyTorch and the model) | Only step 1 runs: the planogram logic on the dataset's own boxes |
+| Retail Object Recognition | NVIDIA's product-matching model, which tells which item sits in each facing (what catches a misplaced item) | Step 4 | Small (one ONNX file) | Item matching uses a color-and-shape baseline, which works but misses look-alike packaging |
+| SKU-110K | 2,936 crowded shelf photos to measure how well Grounding DINO finds gaps at scale | Step 5 | 13.6 GB to download, about 3 GB kept | Everything else runs; you just don't get the at-scale gap number |
+
 **Grounding DINO** needs PyTorch, torchvision and Hugging Face Transformers, kept out of the
 lab's main install because PyTorch is large (about 565 MB installed on a Mac). The
 `grounding-dino` extra adds them, and every Grounding DINO command below passes
@@ -92,7 +100,11 @@ NVIDIA's own versions don't run here: the hosted NV Grounding DINO and Retail Ob
 Detection endpoints on build.nvidia.com are deprecated, and the TAO Grounding DINO model runs
 only in TAO Toolkit or TensorRT.
 
-**Retail Object Recognition** (optional, for item matching with NVIDIA's embedding model):
+**Retail Object Recognition** (optional). Each facing should hold one product. To check that
+the product on the shelf is the right one, every detected product's crop is compared with the
+facing's reference crop. This model, the one behind Metropolis Few-Shot Product Recognition,
+turns each crop into an embedding for that comparison. Without it, the comparison uses a color
+and shape signature:
 
 ```sh
 uv run python exercises/04-shelf/fetch/retail_recognition.py
@@ -103,11 +115,22 @@ It downloads `nvidia/tao/retail_object_recognition:deployable_v2.0` (a decrypted
 NGC to `models/retail-object-recognition/`. `inspect` prints its tensors and marks the output
 used as the embedding. The model is under NVIDIA's model EULA; read it on the NGC page first.
 
-**SKU-110K** (optional, 13.6 GB streamed, about 3 GB kept):
+**SKU-110K** (optional). Supermarket Shelves has 45 photos, enough to show the planogram
+check but not to say how good the detector is. SKU-110K's test split is 2,936 crowded shelf
+photos with every product boxed; the `gaps` command (step 5) runs Grounding DINO over 100 of
+them and scores how often it finds the empty shelf space the dataset's boxes show. It's for
+academic and non-commercial use only, so its photos stay off the OISS site.
+
+The archive is 13.6 GB and the script keeps about 3 GB (the test photos and the labels). The
+script can stream it, but a long download can time out partway; downloading it first with
+curl lets you resume where it stopped by running the same command again:
 
 ```sh
-uv run python exercises/04-shelf/fetch/sku110k.py
+curl -L -C - -o ~/Downloads/SKU110K_fixed.tar.gz https://trax-geometry.s3.amazonaws.com/cvpr_challenge/SKU110K_fixed.tar.gz
+uv run python exercises/04-shelf/fetch/sku110k.py --from ~/Downloads/SKU110K_fixed.tar.gz
 ```
+
+The archive can go once the script says `done`.
 
 ## Run it
 

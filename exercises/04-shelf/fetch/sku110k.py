@@ -55,7 +55,8 @@ def main() -> None:
     p.add_argument("--split", choices=["test", "val", "train"], default="test")
     p.add_argument("--dest", type=Path, default=ROOT / "data" / "sku110k")
     args = p.parse_args()
-    print("SKU-110K: academic and non-commercial use only.")
+    print("SKU-110K: optional. Its test photos are for `python -m shelf gaps`, which measures gap detection")
+    print("at scale; the rest of exercise 4 doesn't need them. Academic and non-commercial use only.")
 
     if args.source:
         with open(args.source.expanduser(), "rb") as f:
@@ -70,7 +71,11 @@ def main() -> None:
             except OSError as e:
                 print(f"  {e}")
         else:
-            raise SystemExit("Could not download SKU-110K. Get SKU110K_fixed.tar.gz from the link in github.com/eg4000/SKU110K_CVPR19 and rerun with --from.")
+            raise SystemExit(
+                "Could not download SKU-110K. Download it with curl, which resumes if it stops, and rerun with --from:\n"
+                f"  curl -L -C - -o ~/Downloads/SKU110K_fixed.tar.gz {URLS[0]}\n"
+                "  uv run python exercises/04-shelf/fetch/sku110k.py --from ~/Downloads/SKU110K_fixed.tar.gz"
+            )
     images = len(list((args.dest / "images").glob(f"{args.split}_*.jpg")))
     print(f"done: {kept} files kept, {images} {args.split} images in {args.dest}")
 

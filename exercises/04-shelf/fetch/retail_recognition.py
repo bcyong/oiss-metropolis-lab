@@ -38,6 +38,8 @@ def urls() -> list[str]:
 
 
 def main() -> None:
+    print("Retail Object Recognition: optional. It matches each product on the shelf to its facing's item")
+    print("(`run --embedder retail-recognition`); without it, matching uses a color and shape signature.")
     DEST.mkdir(parents=True, exist_ok=True)
     if not list(DEST.rglob("*.onnx")):
         done = False
