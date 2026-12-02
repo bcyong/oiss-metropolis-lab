@@ -4,8 +4,9 @@ Supermarket Shelves (Humans in the Loop, CC0 1.0): 45 photos, boxes in two class
 Product and Price. The publisher's page doesn't say which annotation format the download
 uses, so the reader takes the three a labeling export usually comes in and works out which
 one it has:
-  - Supervisely: img/<photo> and ann/<photo>.json, objects with classTitle and
-    points.exterior (Humans in the Loop's free datasets usually ship this way)
+  - Supervisely: a JSON per photo (<photo>.json, under ann/ or annotations/), objects
+    with classTitle and points.exterior (Humans in the Loop's free datasets usually ship
+    this way)
   - COCO: one JSON file with images, annotations and categories
   - Pascal VOC: one XML file per photo
 Classes are matched loosely: anything named like "price" is a price tag, anything else a
@@ -68,12 +69,22 @@ def _images(root: Path) -> dict[str, Path]:
 
 
 def _supervisely(root: Path, images: dict[str, Path]) -> list[ShelfPhoto]:
+    """One JSON per photo, named after it (001.jpg.json, or 001.json), with size and
+    objects. Found by shape, in any folder: ann/ in a Supervisely export, annotations/ in
+    other downloads."""
+    stems = {Path(n).stem: n for n in images}
     photos = []
-    for ann in sorted(root.rglob("ann/*.json")):
-        image_name = ann.name[: -len(".json")]
-        if image_name not in images:
+    for ann in sorted(root.rglob("*.json")):
+        base = ann.name[: -len(".json")]
+        image_name = base if base in images else stems.get(base)
+        if image_name is None:
             continue
-        a = json.loads(ann.read_text())
+        try:
+            a = json.loads(ann.read_text())
+        except (ValueError, UnicodeDecodeError):
+            continue
+        if not (isinstance(a, dict) and "objects" in a and "size" in a):
+            continue
         photo = ShelfPhoto(Path(image_name).stem, images[image_name], a["size"]["width"], a["size"]["height"])
         for obj in a.get("objects", []):
             pts = obj.get("points", {}).get("exterior") or []
@@ -136,7 +147,11 @@ def load_shelves(root: Path | str) -> list[ShelfPhoto]:
     if not photos:
         photos = _voc(sorted(root.rglob("*.xml")), images)
     if not photos:
-        raise FileNotFoundError(f"no labeled photos under {root}: expected Supervisely, COCO or Pascal VOC annotations")
+        raise FileNotFoundError(
+            f"no labeled photos under {root}: found {len(images)} images but no Supervisely, COCO or Pascal VOC"
+            " annotations for them. The labels sit beside the images in the download (an annotations or ann"
+            " folder), so point at the folder that holds both."
+        )
     return sorted(photos, key=lambda p: p.name)
 
 

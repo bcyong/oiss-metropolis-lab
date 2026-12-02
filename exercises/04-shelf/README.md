@@ -58,7 +58,9 @@ uv sync
 **Supermarket Shelves** comes through a short form on the publisher's page, which is yours to
 fill in. Open
 [the dataset's page](https://humansintheloop.org/resources/datasets/supermarket-shelves-dataset/),
-submit the form and download the dataset. Then point the script at what you downloaded:
+submit the form and download the dataset. Then point the script at what you downloaded,
+the .zip or the folder that holds both `images/` and `annotations/` (given `images/` alone,
+it takes the folder above):
 
 ```sh
 uv run python exercises/04-shelf/fetch/supermarket_shelves.py --from ~/Downloads/<the .zip or folder>

@@ -50,18 +50,24 @@ def image() -> np.ndarray:
     return img
 
 
-def write_supervisely(root: Path, name: str = "shelf_01.jpg") -> Path:
+def write_supervisely(root: Path, name: str = "shelf_01.jpg", folders: tuple[str, str] = ("img", "ann")) -> Path:
     products, prices = boxes()
-    (root / "ds" / "img").mkdir(parents=True, exist_ok=True)
-    (root / "ds" / "ann").mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(root / "ds" / "img" / name), image(), [cv2.IMWRITE_JPEG_QUALITY, 95])
+    img, ann = folders
+    (root / "ds" / img).mkdir(parents=True, exist_ok=True)
+    (root / "ds" / ann).mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(root / "ds" / img / name), image(), [cv2.IMWRITE_JPEG_QUALITY, 95])
     objects = [
         {"classTitle": cls, "geometryType": "rectangle", "points": {"exterior": [[b[0], b[1]], [b[2], b[3]]], "interior": []}}
         for cls, group in (("Product", products), ("Price", prices))
         for b in group
     ]
-    (root / "ds" / "ann" / f"{name}.json").write_text(json.dumps({"size": {"width": W, "height": H}, "objects": objects}))
+    (root / "ds" / ann / f"{name}.json").write_text(json.dumps({"size": {"width": W, "height": H}, "objects": objects}))
     return root
+
+
+def write_images_annotations(root: Path) -> Path:
+    """The layout of the Supermarket Shelves download: images/ beside annotations/."""
+    return write_supervisely(root, folders=("images", "annotations"))
 
 
 def write_coco(root: Path, name: str = "shelf_01.jpg") -> Path:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -16,7 +17,7 @@ import shelf_fixture as F
 T = datetime(2026, 11, 17, 6, 0, tzinfo=timezone(timedelta(hours=-8)))
 
 
-@pytest.mark.parametrize("writer", [F.write_supervisely, F.write_coco, F.write_voc])
+@pytest.mark.parametrize("writer", [F.write_supervisely, F.write_images_annotations, F.write_coco, F.write_voc])
 def test_each_annotation_format_reads_the_same(tmp_path, writer):
     photos = load_shelves(writer(tmp_path / "ds"))
     assert [p.name for p in photos] == ["shelf_01"]
@@ -65,3 +66,17 @@ def test_store_layout_is_valid_oiss(tmp_path):
     assert [f["id"] for f in d["fixtures"]] == ["sec-01", "sec-02"]
     assert len(d["shelves"]) == 4 and len(d["facings"]) == 16 and len(d["cameras"]) == 2
     assert len({f["gtin"] for f in d["facings"]}) == 16
+
+
+def test_fetch_takes_the_folder_with_the_labels(tmp_path):
+    # Pointing --from at the images folder alone still finds the annotations beside it.
+    import subprocess
+    import sys
+
+    src = F.write_images_annotations(tmp_path / "dl") / "ds" / "images"
+    dest = tmp_path / "data"
+    script = Path(__file__).resolve().parents[1] / "fetch" / "supermarket_shelves.py"
+    run = subprocess.run([sys.executable, str(script), "--from", str(src), "--dest", str(dest)], capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+    assert "taking the folder above it" in run.stdout and "1 photos, 37 boxes" in run.stdout
+    assert [p.name for p in load_shelves(dest)] == ["shelf_01"]

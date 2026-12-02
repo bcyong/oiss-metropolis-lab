@@ -48,6 +48,10 @@ def _safe_extract(archive: Path, dest: Path) -> None:
             inner.unlink()
 
 
+def _has_labels(folder: Path) -> bool:
+    return any(p.suffix.lower() in {".json", ".xml"} for p in folder.rglob("*"))
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--from", dest="source", type=Path, help="the .zip or folder you downloaded")
@@ -66,6 +70,9 @@ def main() -> None:
     src = args.source.expanduser()
     if not src.exists():
         raise SystemExit(f"{src} not found")
+    if src.is_dir() and not _has_labels(src) and _has_labels(src.parent):
+        print(f"{src} holds no labels; taking the folder above it, which does: {src.parent}")
+        src = src.parent
     args.dest.mkdir(parents=True, exist_ok=True)
     if src.is_dir():
         shutil.copytree(src, args.dest, dirs_exist_ok=True)
