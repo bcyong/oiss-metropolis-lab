@@ -4,7 +4,7 @@ Hands-on NVIDIA Metropolis exercises for retail. Each exercise turns public stor
 [Open Intelligent Store Specification (OISS)](https://github.com/bcyong/oiss) records, so its output can be
 compared with any other source of the same records.
 
-This repo holds six exercises and the framework they share.
+This repo holds the exercises and the framework they share.
 
 ## What's here
 
@@ -56,7 +56,7 @@ or `cpu` anywhere. A provider that isn't available is an error, not a quiet fall
 
 On Linux x86_64 the lab installs ONNX Runtime's GPU build. `--extra cuda` adds the CUDA 12 and cuDNN libraries
 as Python wheels, so the machine needs only the NVIDIA driver, not a CUDA toolkit. The lab doesn't use
-TensorRT or DeepStream.
+TensorRT or DeepStream; exercise 7 is for those.
 
 - **Which GPU:** `--provider cuda` runs on GPU 0, and `--provider cuda:1` on GPU 1, numbered as
   `nvidia-smi` numbers them. `CUDA_VISIBLE_DEVICES` works too, and takes a GPU's UUID.
@@ -94,6 +94,7 @@ technologies and other libraries it uses, and the Metropolis service it stands i
 | 4 | [Shelf detection and planogram compliance](exercises/04-shelf/) | Grounding DINO, [NVIDIA Retail Object Recognition](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/retail_object_recognition) (optional) | ShelfObservation, Evidence |
 | 5 | [Loss prevention verification](exercises/05-lp-verify/) | [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard) ([NVIDIA Cosmos Reason](https://docs.nvidia.com/cosmos/latest/reason2/) when available) | Incident, Evidence |
 | 6 | [Video search and an MCP server](exercises/06-search/) | [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2) or [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard), [NVIDIA NeMo Retriever](https://docs.api.nvidia.com/nim/reference/nvidia-llama-3_2-nv-embedqa-1b-v2), [NVIDIA Nemotron 3 Ultra](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/modelcard), [NVIDIA PhysicalAI-SmartSpaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces) footage | Evidence |
+| 7 | DeepStream on a cloud GPU | [NVIDIA DeepStream](https://docs.nvidia.com/metropolis/deepstream/dev-guide/), [NVIDIA TensorRT](https://developer.nvidia.com/tensorrt) (planned) | ZoneMetric, ShopperPath |
 
 ## Moving to a newer OISS
 
