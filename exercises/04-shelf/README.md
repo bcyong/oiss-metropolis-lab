@@ -104,16 +104,16 @@ uv run python exercises/04-shelf/fetch/sku110k.py
 2. The same five sections through NV Grounding DINO, recorded for Foxglove:
 
    ```sh
-   uv run python -m shelf run --detector grounding-dino --mcap out/shelf.mcap
+   uv run python -m shelf run --detector grounding-dino --mcap
    ```
 
    The first call is also the check the plan asked for: NVIDIA's examples send video, so the
    script sends the photo as a JPEG and falls back to a one-second still clip if the API
    refuses it. The answer's layout isn't documented either. Each raw answer is kept under
-   `out/cache/`, and this shows what one holds and the boxes read from it:
+   `out/04-shelf/cache/`, and this shows what one holds and the boxes read from it:
 
    ```sh
-   uv run python -m shelf raw "$(ls out/cache/nv-grounding-dino/*.zip | head -1)"
+   uv run python -m shelf raw "$(ls out/04-shelf/cache/nv-grounding-dino/*.zip | head -1)"
    ```
 
    If the boxes look shifted or squashed, rerun with `--box-format xywh` (or `cxcywh`); the
@@ -127,7 +127,7 @@ uv run python exercises/04-shelf/fetch/sku110k.py
 
 4. The misplaced-item test: swap two facings' products in a copy of one photo (an edit of a
    published photo, not new footage) and check both get flagged. Pick two facings that hold
-   products from `out/lab-shelves/planogram.json` or the annotated image, for example:
+   products from `out/04-shelf/grounding-dino/reports/planogram.json` or the annotated image, for example:
 
    ```sh
    uv run python -m shelf run --detector grounding-dino --swap sec-01-s1-f00 sec-01-s2-f03
@@ -145,37 +145,47 @@ uv run python exercises/04-shelf/fetch/sku110k.py
    uv run python -m shelf gaps --detector grounding-dino --limit 100
    ```
 
-Each run writes to `out/shelf-<detector>/`:
+Each run writes to `out/04-shelf/<detector>/` (`--out` picks another folder), laid out
+like exercises 1-3:
 
-- `lab-shelves/2026-11-17/`: the OISS store day: `store-layout.json` (the planogram as OISS
-  carries it), `shelf-observations.jsonl` and `evidence.jsonl`.
-- `lab-shelves/evidence/2026-11-17/`: the crops the Evidence records point to.
-- `lab-shelves/planogram.json`: the planogram with each facing's pixel region.
-- `reports/compliance-<detector>.md`: in stock, low, out of stock and misplaced counts,
-  detection precision and recall against the dataset's boxes, how often the reads agree
-  with the same reads made from the dataset's boxes, and a list of exceptions.
-- `reports/<photo>-<detector>.jpg`: the annotated shelf: green in stock, amber low, red out
-  of stock, purple misplaced, gray held back because the two looks disagreed.
+- `oiss/`: the OISS output, OISS 0.3. `index.json` lists the days, and
+  `lab-shelves/2026-11-17/` is the store day: `store-layout.json` (the planogram as OISS
+  carries it), `shelf-observations.jsonl` and `evidence.jsonl`. The crops the Evidence
+  records point to are in `lab-shelves/evidence/2026-11-17/`. The shelf records carry
+  `provenance.sourceKind` `shelf_camera`, and the store layout `space_planning`.
+- `reports/compliance.md`: in stock, low, out of stock and misplaced counts, detection
+  precision and recall against the dataset's boxes, how often the reads agree with the same
+  reads made from the dataset's boxes, and a list of exceptions.
+- `reports/<photo>.jpg`: the annotated shelf: green in stock, amber low, red out of stock,
+  purple misplaced, gray held back because the two looks disagreed. A `--swap` run adds
+  `<photo>-swapped.jpg`.
+- `reports/planogram.json`: the planogram with each facing's pixel region.
+- `reports/gaps.md` and `gaps.json`: from the `gaps` command.
+- `mcap/`: with `--mcap`, `shelves.mcap` and the Foxglove layout `shelves.layout.json`.
+  `--mcap <folder>` records somewhere else.
+
+Raw hosted-API answers are kept in `out/04-shelf/cache/`, shared by every detector.
 
 Check the records against the pinned OISS schemas:
 
 ```sh
-uv run oiss-validate out/shelf-grounding-dino/lab-shelves/2026-11-17/store-layout.json out/shelf-grounding-dino/lab-shelves/2026-11-17/*.jsonl
+uv run oiss-validate out/04-shelf/grounding-dino/oiss/lab-shelves/2026-11-17/store-layout.json out/04-shelf/grounding-dino/oiss/lab-shelves/2026-11-17/*.jsonl
 ```
 
 ## In Foxglove
 
-Open `out/shelf.mcap`. Each `shelf-cam-NN` has `/image`, `/products` and `/facings` (each
-facing outlined in its status color), and `/oiss/shelf_observations` carries the records.
-Put an Image panel on one camera's image with its products and facings as annotations, and
-a Raw Messages panel on the records.
+Open `out/04-shelf/grounding-dino/mcap/shelves.mcap`, then import
+`shelves.layout.json` from the same folder through the Layouts menu. It puts each
+`shelf-cam-NN` image on the left with its products and facings (each facing outlined in its
+status color) drawn over it, and the ShelfObservation records from
+`/oiss/shelf_observations` on the right.
 
 ## In the OISS demo
 
 Copy the day into a local OISS checkout to see the facings colored on the floor plan:
 
 ```sh
-cp -R out/shelf-grounding-dino/lab-shelves <oiss>/web/public/data/
+cp -R out/04-shelf/grounding-dino/oiss/lab-shelves <oiss>/web/public/data/
 ```
 
 The demo's loader hasn't been tried on a store other than demo-001 yet, so treat this as an

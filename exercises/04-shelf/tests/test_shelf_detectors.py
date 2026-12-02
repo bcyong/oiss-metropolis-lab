@@ -135,4 +135,4 @@ def test_gaps_on_sku110k(tmp_path):
     assert found[1][0].w > found[0][0].w
     res = scale.run(photos, Labels(), tmp_path / "reports")
     assert res["imagesWithGap"]["dataset"] == 2 and res["gapMatch"]["recall"] == 1.0
-    assert (tmp_path / "reports" / "gaps-labels.md").exists()
+    assert (tmp_path / "reports" / "gaps.md").exists()

@@ -3,11 +3,12 @@
 Per shelf camera: /<camera>/image is the photo as JPEG, /<camera>/products the detected
 products, and /<camera>/facings each planogram facing outlined in its status color with
 its fill level. /oiss/shelf_observations carries each ShelfObservation as JSON, so a record
-can be read beside the photo it came from.
+can be read beside the photo it came from. write_layout saves a Foxglove layout to go with it.
 """
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from pathlib import Path
 
@@ -86,3 +87,46 @@ class Recorder:
 
     def close(self) -> None:
         self.writer.close()
+
+
+def write_layout(cameras: list[str], path: Path | str) -> Path:
+    """Save a Foxglove layout for this recording, in the file format the app's Layouts menu
+    imports: each shelf camera on the left with its products and facings drawn over the
+    photo, and the ShelfObservation records on the right."""
+    from lab.recording import _split
+
+    config: dict[str, dict] = {}
+
+    def panel(kind: str, key: str, cfg: dict) -> str:
+        pid = f"{kind}!{key}"
+        config[pid] = cfg
+        return pid
+
+    images = [
+        panel("Image", f"cam{i}", {
+            "foxglovePanelTitle": c,
+            "imageMode": {
+                "imageTopic": f"/{c}/image",
+                "annotations": {f"/{c}/products": {"visible": True}, f"/{c}/facings": {"visible": True}},
+            },
+        })
+        for i, c in enumerate(dict.fromkeys(cameras))
+    ]
+    cols = 3 if len(images) > 4 else 2
+    rows = [_split("row", images[i : i + cols]) for i in range(0, len(images), cols)]
+    raw = {"diffEnabled": False, "diffMethod": "custom", "diffTopicPath": "", "showFullMessageForDiff": False, "expansion": "all"}
+    records = panel("RawMessages", "observations", {
+        **raw, "topicPath": "/oiss/shelf_observations", "foxglovePanelTitle": "ShelfObservation records",
+    })
+    grid = _split("column", rows) if rows else records
+    layout = {
+        "configById": config,
+        "globalVariables": {},
+        "userNodes": {},
+        "playbackConfig": {"speed": 1},
+        "layout": {"direction": "row", "first": grid, "second": records, "splitPercentage": 65} if rows else records,
+    }
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(layout, indent=2) + "\n")
+    return path

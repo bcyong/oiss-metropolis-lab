@@ -85,27 +85,33 @@ def test_a_read_must_hold_for_both_looks(shelf):
 def test_pipeline_writes_a_valid_oiss_day(tmp_path):
     photos = load_shelves(F.write_supervisely(tmp_path / "ds"))
     out = tmp_path / "out"
-    mcap = out / "shelf.mcap"
+    mcap = out / "mcap"
     res = pipeline.run(photos, Labels(), embed.Color(), out, START, swap_pair=("sec-01-s1-f00", "sec-01-s0-f01"), mcap=mcap)
-    day = out / "lab-shelves" / "2026-11-17"
+    day = out / "oiss" / "lab-shelves" / "2026-11-17"
+    assert res.day == day
     obs = [json.loads(line) for line in (day / "shelf-observations.jsonl").read_text().splitlines()]
     ev = [json.loads(line) for line in (day / "evidence.jsonl").read_text().splitlines()]
     assert len(obs) == 8 and res.observations == 8
     # Evidence backs the low, the empty and the two misplaced facings, and its sha256 matches the crop.
     assert {e["data"]["location"]["facing"] for e in ev} == {"sec-01-s1-f02", "sec-01-s1-f03", "sec-01-s1-f00", "sec-01-s0-f01"}
     for e in ev:
-        crop = out / "lab-shelves" / e["data"]["uri"]
+        crop = out / "oiss" / "lab-shelves" / e["data"]["uri"]
         assert hashlib.sha256(crop.read_bytes()).hexdigest() == e["data"]["sha256"]
         assert e["data"]["redaction"] == "cropped_to_shelf" and e["oissprivacy"] == "restricted"
     with_ev = [o for o in obs if o["data"].get("evidence")]
     assert {o["subject"] for o in with_ev} == {e["data"]["location"]["facing"] for e in ev}
     assert all(o["data"]["provenance"]["synthetic"] for o in obs)
-    assert json.loads((out / "index.json").read_text())["days"][0]["store"] == "lab-shelves"
+    assert json.loads((out / "oiss" / "index.json").read_text())["days"][0]["store"] == "lab-shelves"
     report = res.report.read_text()
     assert "2 of 2 swapped facings flagged misplaced_item" in report
-    assert (out / "reports" / "shelf_01-labels.jpg").exists() and (out / "reports" / "shelf_01-swapped.jpg").exists()
-    assert mcap.stat().st_size > 0
-    assert (out / "lab-shelves" / "planogram.json").exists()
+    assert res.report == out / "reports" / "compliance.md"
+    assert (out / "reports" / "shelf_01.jpg").exists() and (out / "reports" / "shelf_01-swapped.jpg").exists()
+    assert (out / "reports" / "planogram.json").exists()
+    assert (mcap / "shelves.mcap").stat().st_size > 0
+    layout = json.loads((mcap / "shelves.layout.json").read_text())
+    image = layout["configById"]["Image!cam0"]["imageMode"]
+    assert image["imageTopic"] == "/shelf-cam-01/image" and "/shelf-cam-01/facings" in image["annotations"]
+    assert layout["configById"]["RawMessages!observations"]["topicPath"] == "/oiss/shelf_observations"
 
 
 def test_command_line_run(tmp_path, capsys):
@@ -114,7 +120,9 @@ def test_command_line_run(tmp_path, capsys):
     data = F.write_supervisely(tmp_path / "ds")
     assert main(["info", "--data", str(data)]) == 0
     assert "8 facings, 1 with no product" in capsys.readouterr().out
-    assert main(["run", "--data", str(data), "--out", str(tmp_path / "o")]) == 0
-    assert '"sent": 8' in capsys.readouterr().out
+    assert main(["run", "--data", str(data), "--out", str(tmp_path / "o"), "--mcap"]) == 0
+    printed = capsys.readouterr().out
+    assert '"sent": 8' in printed and "recordings in mcap/" in printed
+    assert (tmp_path / "o" / "oiss" / "index.json").exists() and (tmp_path / "o" / "mcap" / "shelves.layout.json").exists()
     assert main(["run", "nope", "--data", str(data)]) == 2
     assert main(["run", "--data", str(data), "--swap", "sec-01-s1-f00", "sec-09-s0-f00"]) == 2

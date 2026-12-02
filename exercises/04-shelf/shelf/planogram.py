@@ -218,6 +218,7 @@ def store_layout(plan: Planogram, time: datetime) -> dict:
         id=f"map-{STORE}-{time:%Y-%m-%d}",
         subject=STORE,
         time=time,
+        source_kind="space_planning",
         data={
             "store": {
                 "id": STORE,

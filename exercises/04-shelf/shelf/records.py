@@ -23,6 +23,8 @@ from .planogram import STORE, Fixture
 
 EVIDENCE_DAYS = 30
 EVIDENCE_ROLES = ["store_manager", "department_manager"]
+# Fixed shelf cameras: OISS 0.3 tells sources apart by provenance.sourceKind.
+SOURCE_KIND = "shelf_camera"
 
 
 def _pad(b: Box, image: np.ndarray, frac: float = 0.08) -> Box:
@@ -65,6 +67,7 @@ def observations(
                     subject=ev_id,
                     time=end,
                     model=model,
+                    source_kind=SOURCE_KIND,
                     data={
                         "window": win,
                         "location": location,
@@ -101,6 +104,7 @@ def observations(
                 subject=f.id,
                 time=end,
                 model=model,
+                source_kind=SOURCE_KIND,
                 data=data,
             )
         )

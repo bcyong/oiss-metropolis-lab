@@ -11,12 +11,14 @@ For each photo (one gondola section):
 The dataset's boxes, read the same way, are the reference each detector's reads are scored
 against.
 
-Output under OUT/:
-  lab-shelves/<date>/       the OISS store day (store-layout.json, shelf-observations.jsonl,
-                            evidence.jsonl, manifest.json)
-  lab-shelves/evidence/     the crops the Evidence records point to
-  lab-shelves/planogram.json  the planogram with pixel regions, for this lab
-  reports/                  the compliance report and an annotated image per photo
+Output under out (out/04-shelf/<detector>/ by default), the same layout as exercises 1-3:
+  oiss/                     the OISS output: index.json, and lab-shelves/<date>/ with the
+                            store day (store-layout.json, shelf-observations.jsonl,
+                            evidence.jsonl, manifest.json) and the crops the Evidence
+                            records point to under lab-shelves/evidence/
+  reports/                  the compliance report, an annotated image per photo and the
+                            planogram with pixel regions (planogram.json)
+  mcap/                     with --mcap: shelves.mcap and shelves.layout.json for Foxglove
 """
 
 from __future__ import annotations
@@ -41,6 +43,8 @@ from .embed import Embedder
 from .records import observations
 
 LOOK_GAP = timedelta(minutes=5)
+RECORDING = "shelves.mcap"  # in the --mcap folder
+LAYOUT = "shelves.layout.json"  # the Foxglove layout beside it
 
 
 @dataclass
@@ -76,23 +80,28 @@ def run(
     mcap: Path | None = None,
     min_score: float = 0.3,
 ) -> RunResult:
+    """mcap is a folder: with one, the looks go to <mcap>/shelves.mcap with a Foxglove
+    layout beside it."""
     out = Path(out)
+    oiss = out / "oiss"
     plan = pg.build(photos)
     if swap_pair and not any({swap_pair[0], swap_pair[1]} <= {f.id for f in fx.facings} for fx in plan.fixtures):
         raise ValueError(f"--swap needs two facings on the same section; {' and '.join(swap_pair)} aren't")
-    store_folder = out / pg.STORE
-    pg.write(plan, store_folder / "planogram.json")
+    store_folder = oiss / pg.STORE
     day = Day(pg.store_layout(plan, start - timedelta(hours=1)), f"{start:%Y-%m-%d}")
     reports = out / "reports"
     reports.mkdir(parents=True, exist_ok=True)
+    pg.write(plan, reports / "planogram.json")
     model = {"name": f"{detector.name}+{embedder.name}", "version": f"{detector.version}+{embedder.version}"}
     recorder = None
     if mcap:
-        from .recording import Recorder
+        from .recording import Recorder, write_layout
 
-        recorder = Recorder(mcap)
+        mcap = Path(mcap)
+        recorder = Recorder(mcap / RECORDING)
+        write_layout([fx.camera for fx in plan.fixtures], mcap / LAYOUT)
     labels = Labels()
-    result = RunResult(detector.name, embedder.name, out / pg.STORE / f"{start:%Y-%m-%d}", reports / f"compliance-{detector.name}.md")
+    result = RunResult(detector.name, embedder.name, store_folder / f"{start:%Y-%m-%d}", reports / "compliance.md")
     t1, t2 = start, start + LOOK_GAP
     try:
         for photo, fx in zip(photos, plan.fixtures):
@@ -125,7 +134,7 @@ def run(
                     swapped,
                 )
             )
-            cv2.imwrite(str(reports / f"{photo.name}-{detector.name}.jpg"), draw(looks[1], fx, kept, held))
+            cv2.imwrite(str(reports / f"{photo.name}.jpg"), draw(looks[1], fx, kept, held))
             if recorder:
                 recorder.look(fx, t1, looks[0], products, reads[0])
                 recorder.look(fx, t2, looks[1], [b for b in found[1] if b.label == PRODUCT], kept)
@@ -134,7 +143,7 @@ def run(
     finally:
         if recorder:
             recorder.close()
-    day.write(out)
+    day.write(oiss)
     result.report.write_text(report(result, plan))
     return result
 

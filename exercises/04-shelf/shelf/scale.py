@@ -47,8 +47,8 @@ def run(photos: Sequence[ShelfPhoto], detector: Detector, out: Path, factor: flo
         "detection": score(pairs),
     }
     out.mkdir(parents=True, exist_ok=True)
-    (out / f"gaps-{detector.name}.json").write_text(json.dumps({**result, "perImage": per_image}, indent=2) + "\n")
-    (out / f"gaps-{detector.name}.md").write_text(markdown(result))
+    (out / "gaps.json").write_text(json.dumps({**result, "perImage": per_image}, indent=2) + "\n")
+    (out / "gaps.md").write_text(markdown(result))
     return result
 
 
