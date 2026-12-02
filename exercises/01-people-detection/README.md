@@ -277,6 +277,14 @@ From runs on an Apple silicon Mac, with the default single zone:
 Count error is the mean absolute difference between the lab's per-frame count and the ground
 truth's. All settings were chosen on 007, so 006 is the fairer test.
 
+007's ground truth tracks only two shoppers, though more are on camera. Its truth count is 2 for
+the first 27.3 seconds and 1 after that, whoever else walks through. A person the lab finds who
+isn't one of those two is scored as a false detection and adds to the count error, so 007's scores
+read worse than the detector is. The dataset doesn't say why: its testcases named `sparse_tracks`
+aren't explained, and its own results list 2 annotated tracks for 007 against 5 people its tracker
+found. 006's truth count changes as shoppers come and go, from one to three. The `truth` command
+lists any testcase's tracks.
+
 - **The transformer is the better detector here.** PeopleNet learned people seen from the side,
   and these cameras look nearly straight down. Turning each frame four ways, and masking a lamp
   and a privacy blur it mistook for people, helped, but it still missed shoppers the transformer
