@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -22,7 +23,7 @@ from lab.detectors.ignore import (
     parse_zone,
     with_drawn,
 )
-from lab.detectors.models import SPECS, Detector, describe
+from lab.detectors.models import PROVIDER_HELP, SPECS, Detector, ProviderUnavailable, describe, provider_arg
 from lab.detectors.views import parse_rotations, with_views
 from lab.perceive.occupancy import Placement, check_window
 from lab.perceive.dataset import Scenario
@@ -60,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("run", help="detect people in Perceive scenarios and write ZoneMetric records")
     r.add_argument("scenarios", nargs="+", help="testcase folder names, such as 006_site03_tracks")
     r.add_argument("--model", choices=sorted(SPECS), default="peoplenet")
-    r.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
+    r.add_argument("--provider", type=provider_arg, default="cpu", help=PROVIDER_HELP)
     r.add_argument("--threshold", type=float, help="person score cut-off (PeopleNet's default is 0.4)")
     r.add_argument("--letterbox", action="store_true", help="pad frames to the model's shape instead of stretching them")
     r.add_argument("--rotations", type=parse_rotations, default=(0,), help="also detect on turned frames, such as 0,90,180,270")
@@ -79,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("ignore", help="learn each camera's ignore zones: spots where boxes stay put through the whole clip")
     g.add_argument("scenario")
     g.add_argument("--model", choices=sorted(SPECS), default="peoplenet")
-    g.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
+    g.add_argument("--provider", type=provider_arg, default="cpu", help=PROVIDER_HELP)
     g.add_argument("--threshold", type=float, help="use the same detection flags as the runs the zones are for")
     g.add_argument("--letterbox", action="store_true")
     g.add_argument("--rotations", type=parse_rotations, default=(0,))
@@ -104,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     w = sub.add_parser("sweep", help="score thresholds, letterboxing and rotations against ground truth")
     w.add_argument("scenario")
     w.add_argument("--model", choices=sorted(SPECS), default="peoplenet")
-    w.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
+    w.add_argument("--provider", type=provider_arg, default="cpu", help=PROVIDER_HELP)
     w.add_argument("--data", type=Path, default=DATA)
     w.add_argument("--limit", type=int, default=30, help="frames per setting")
     w.add_argument("--thresholds", default="0.4,0.2,0.1")
@@ -115,7 +116,11 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("bench", help="time each model on each execution provider")
     b.add_argument("scenario")
     b.add_argument("--models", default="peoplenet,peoplenet-transformer")
-    b.add_argument("--providers", default="cpu,coreml")
+    b.add_argument(
+        "--providers",
+        default="cpu,coreml" if sys.platform == "darwin" else "cpu,cuda",
+        help="comma-separated: cpu, coreml on a Mac, cuda or cuda:<gpu>",
+    )
     b.add_argument("--frames", type=int, default=60)
     b.add_argument("--data", type=Path, default=DATA)
     b.add_argument("--out", type=Path, default=OUT / "reports" / "latency.md")
@@ -127,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     a = sub.add_parser("align", help="check each camera is in step and in place: score its own points with its frames shifted")
     a.add_argument("scenario")
     a.add_argument("--model", choices=sorted(SPECS), default="peoplenet")
-    a.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
+    a.add_argument("--provider", type=provider_arg, default="cpu", help=PROVIDER_HELP)
     a.add_argument("--threshold", type=float)
     a.add_argument("--frames", type=int, default=45)
     a.add_argument("--stride", type=int, default=1, help="use every Nth frame, to cover more of a long clip")
@@ -142,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     try:
         return _run(args)
-    except (FileNotFoundError, ValueError) as e:
+    except (FileNotFoundError, ValueError, ProviderUnavailable) as e:
         print(f"error: {e}")
         return 2
 

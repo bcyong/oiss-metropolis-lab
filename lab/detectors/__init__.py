@@ -11,7 +11,7 @@
   who isn't there (a lamp, a privacy blur), learned from boxes that stay put through a whole
   clip. `zones.split(camera, boxes)` drops the person boxes that match one.
 - `portable`: rewrites a TAO export's TensorRT-only deformable attention layers into standard
-  ONNX ops, so PeopleNet Transformer v2 runs in ONNX Runtime on a Mac:
+  ONNX ops, so PeopleNet Transformer v2 runs in ONNX Runtime on Core ML, CUDA or the CPU:
   `uv run --with onnx python -m lab.detectors portable peoplenet-transformer`.
 - `fetch`: `uv run python -m lab.detectors.fetch [model ...]` downloads models to models/.
 - `uv run python -m lab.detectors inspect <model>` prints a model's tensors and labels.
@@ -19,7 +19,7 @@
 
 from .boxes import Detection, iou, nms, nms_per_class
 from .ignore import IgnoreZone, IgnoreZones
-from .models import PROVIDERS, SPECS, Detector, ModelSpec, describe
+from .models import PROVIDERS, SPECS, Detector, ModelSpec, PROVIDER_HELP, ProviderUnavailable, check_session, provider_arg, describe, parse_provider, providers_for
 from .views import Replay, ViewDetector, letterbox, turn, unturn, with_views
 
 __all__ = [
@@ -29,6 +29,12 @@ __all__ = [
     "IgnoreZones",
     "ModelSpec",
     "PROVIDERS",
+    "PROVIDER_HELP",
+    "ProviderUnavailable",
+    "provider_arg",
+    "check_session",
+    "parse_provider",
+    "providers_for",
     "Replay",
     "SPECS",
     "ViewDetector",

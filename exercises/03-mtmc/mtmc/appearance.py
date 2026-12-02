@@ -74,14 +74,11 @@ class ReIDNet:
         if session is None:
             import onnxruntime as ort
 
+            from lab.detectors import check_session, providers_for
+
             path = path or find_model()
-            providers = {
-                "cpu": ["CPUExecutionProvider"],
-                "coreml": ["CoreMLExecutionProvider", "CPUExecutionProvider"],
-                "cuda": ["CUDAExecutionProvider", "CPUExecutionProvider"],
-            }[provider]
-            available = set(ort.get_available_providers())
-            session = ort.InferenceSession(str(path), providers=[p for p in providers if p in available])
+            session = ort.InferenceSession(str(path), providers=providers_for(provider))
+            check_session(session, provider)
         self.session = session
         inp = session.get_inputs()[0]
         self.input = inp.name

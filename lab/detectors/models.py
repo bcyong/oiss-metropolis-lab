@@ -36,18 +36,76 @@ PROVIDERS = {
 # Core ML's newer ML Program format covers more operations than the default NeuralNetwork one,
 # and ALL lets Core ML pick the Neural Engine, GPU or CPU for each part it takes.
 COREML_OPTIONS = {"ModelFormat": "MLProgram", "MLComputeUnits": "ALL"}
+SETUP = {
+    "coreml": "Core ML comes with ONNX Runtime on a Mac; on other machines use --provider cpu or cuda",
+    "cuda": "on Linux with an NVIDIA GPU, install the CUDA libraries with: uv sync --extra cuda",
+}
+
+
+class ProviderUnavailable(RuntimeError):
+    """The execution provider asked for isn't installed, or couldn't load, on this machine."""
+
+
+def parse_provider(provider: str) -> tuple[str, int]:
+    """'cuda:1' is CUDA on GPU 1, numbered as nvidia-smi numbers them; a bare name means device 0."""
+    key, _, device = provider.partition(":")
+    if key not in PROVIDERS or (device and (key != "cuda" or not device.isdigit())):
+        raise ValueError(f"unknown provider {provider!r}: use cpu, coreml, cuda or cuda:<gpu>")
+    return key, int(device or 0)
+
+
+PROVIDER_HELP = "cpu, coreml on a Mac, or cuda on an NVIDIA GPU (cuda:1 for nvidia-smi's GPU 1)"
+
+
+def provider_arg(provider: str) -> str:
+    """For argparse: a provider name, checked."""
+    import argparse
+
+    try:
+        parse_provider(provider)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
+    return provider
+
+
+def _load_cuda() -> None:
+    """Number GPUs the way nvidia-smi does, and load the CUDA and cuDNN libraries the cuda extra installs."""
+    import os
+
+    import onnxruntime as ort
+
+    # CUDA's default order is fastest first, so its GPU 0 needn't be nvidia-smi's GPU 0.
+    os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
+    if hasattr(ort, "preload_dlls"):
+        ort.preload_dlls(directory="")  # from the nvidia-* wheels in this environment
 
 
 def providers_for(provider: str) -> list:
-    """ONNX Runtime's providers for one of PROVIDERS' keys, with their options, as installed here."""
+    """ONNX Runtime's providers for cpu, coreml, cuda or cuda:<gpu>, with their options.
+
+    Raises ProviderUnavailable when this machine doesn't have the provider, rather than quietly running on the CPU.
+    """
     import onnxruntime as ort
 
+    key, device = parse_provider(provider)
+    if key == "cuda":
+        _load_cuda()
     have = ort.get_available_providers()
-    return [
-        (p, COREML_OPTIONS) if p == "CoreMLExecutionProvider" else p
-        for p in PROVIDERS[provider]
-        if p in have
-    ]
+    if PROVIDERS[key][0] not in have:
+        raise ProviderUnavailable(
+            f"{PROVIDERS[key][0]} isn't available here (this ONNX Runtime has {', '.join(have)}); {SETUP[key]}"
+        )
+    options = {"CoreMLExecutionProvider": COREML_OPTIONS, "CUDAExecutionProvider": {"device_id": device}}
+    return [(p, options[p]) if p in options else p for p in PROVIDERS[key]]
+
+
+def check_session(session, provider: str) -> None:
+    """Raise when ONNX Runtime fell back to the CPU because the provider asked for couldn't start."""
+    key, _ = parse_provider(provider)
+    if PROVIDERS[key][0] not in session.get_providers():
+        raise ProviderUnavailable(
+            f"{PROVIDERS[key][0]} didn't start, so this would run on the CPU; ONNX Runtime's log above says why. {SETUP[key]}"
+        )
 
 
 @dataclass(frozen=True)
@@ -165,6 +223,7 @@ class Detector:
             opts = ort.SessionOptions()
             opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
             session = open_session(spec, onnx_path, opts, providers_for(provider))
+            check_session(session, provider)
             labels = labels or read_labels(spec, onnx_path)
         self.session = session
         self.labels = tuple(labels or spec.default_labels or ())

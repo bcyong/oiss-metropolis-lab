@@ -20,8 +20,8 @@ This repo holds the framework the exercises share. The exercises are added one a
     and an `index.json` listing the days).
 - **`fixtures/`:** a small example store day written by `lab.oiss.example`. CI checks that it is valid OISS
   and that the writer still produces it byte for byte.
-- **`lab/detectors`:** NVIDIA TAO detectors (PeopleNet, PeopleNet Transformer v2) on ONNX Runtime:
-  loading, decoding, a person threshold, letterboxed and turned views for ceiling cameras
+- **`lab/detectors`:** NVIDIA TAO detectors (PeopleNet, PeopleNet Transformer v2) on ONNX Runtime with
+  Core ML, CUDA or the CPU: loading, decoding, a person threshold, letterboxed and turned views for ceiling cameras
   (`with_views`), ignore zones for things the detector mistakes for people (`IgnoreZones`),
   `python -m lab.detectors inspect` and `python -m lab.detectors.fetch`.
 - **`lab/perceive`:** the Perceive multiview retail tracking dataset: reader, camera model, the
@@ -38,14 +38,33 @@ data, and the lab's stores and items are made up even when the footage is real.
 
 ## Setup
 
-You need git, [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. Everything runs on a Mac.
+You need git, [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. Every exercise runs on an Apple silicon
+Mac with Core ML, and on Linux with an NVIDIA GPU through CUDA.
 
 ```sh
 git clone --recurse-submodules https://github.com/bcyong/oiss-metropolis-lab
 cd oiss-metropolis-lab
-uv sync
+uv sync                 # on a Mac
+uv sync --extra cuda    # on Linux with an NVIDIA GPU
 uv run pytest
 ```
+
+Each exercise's `--provider` option picks where its models run: `coreml` on a Mac, `cuda` on an NVIDIA GPU,
+or `cpu` anywhere. A provider that isn't available is an error, not a quiet fallback to the CPU.
+
+### On an NVIDIA GPU
+
+On Linux x86_64 the lab installs ONNX Runtime's GPU build. `--extra cuda` adds the CUDA 12 and cuDNN libraries
+as Python wheels, so the machine needs only the NVIDIA driver, not a CUDA toolkit. The lab doesn't use
+TensorRT or DeepStream; exercise 7 is for those.
+
+- **Which GPU:** `--provider cuda` runs on GPU 0, and `--provider cuda:1` on GPU 1, numbered as
+  `nvidia-smi` numbers them. `CUDA_VISIBLE_DEVICES` works too, and takes a GPU's UUID.
+- **Older GPUs:** it runs on Pascal cards such as the GTX 1060 and 1070 (compute capability 6.1). They limit
+  the versions: CUDA 13 dropped Pascal, so ONNX Runtime stays at 1.26, its last PyPI release built for CUDA 12,
+  and cuDNN stays below 9.11, whose later releases fail on Pascal. A 3 GB card is enough for every exercise.
+- **Check it:** `uv run python -m lab.detectors inspect peoplenet-transformer` should list
+  `CUDAExecutionProvider`.
 
 If you cloned without `--recurse-submodules`, run `git submodule update --init` first.
 
@@ -67,7 +86,7 @@ Code more than one exercise needs goes in `lab/`. Downloads go to the repo's `da
 | 1 | [People detection on store cameras](exercises/01-people-detection/) | ZoneMetric | Ready to run |
 | 2 | [Tracking, zones and queue analytics](exercises/02-tracking-zones/) | ZoneMetric | Ready to run |
 | 3 | [Multi-camera tracking on the floor plan](exercises/03-mtmc/) | ShopperPath | Ready to run |
-| 4 | Shelf detection and planogram compliance | ShelfObservation | Not started |
+| 4 | [Shelf detection and planogram compliance](exercises/04-shelf/) | ShelfObservation, Evidence | Ready to run |
 | 5 | Loss prevention verification | Incident, Evidence | Not started |
 | 6 | [Video search and an MCP server](exercises/06-search/) | Evidence | Ready to run |
 | 7 | DeepStream on a cloud GPU | ZoneMetric, ShopperPath | Not started |

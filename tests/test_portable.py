@@ -10,6 +10,9 @@ from onnx import TensorProto, helper, numpy_helper
 from lab.detectors.portable import PLUGIN, make_portable, reference
 
 N, M, D, P = 1, 2, 3, 4
+# The newest onnx writes an IR version older ONNX Runtimes refuse, such as 1.26 on Linux for CUDA 12. TAO's
+# exports use IR 9 or earlier, so the test models do too.
+IR_VERSION = 9
 LEVELS = [(4, 5), (2, 3)]
 S = sum(h * w for h, w in LEVELS)
 LQ = 6
@@ -83,6 +86,7 @@ def plugin_model(
             helper.make_opsetid("", opset),
             helper.make_opsetid("nvidia", 1),
         ],
+        ir_version=IR_VERSION,
     )
     path = tmp_path / "dino.onnx"
     onnx.save(model, str(path))
@@ -148,7 +152,7 @@ def test_a_model_without_the_plugin_is_left_alone(tmp_path):
     )
     path = tmp_path / "plain.onnx"
     onnx.save(
-        helper.make_model(g, opset_imports=[helper.make_opsetid("", 17)]), str(path)
+        helper.make_model(g, opset_imports=[helper.make_opsetid("", 17)], ir_version=IR_VERSION), str(path)
     )
     with pytest.raises(ValueError, match="already run"):
         make_portable(path)
