@@ -8,12 +8,12 @@ This repo holds the framework the exercises share. The exercises are added one a
 
 ## What's here
 
-- **`vendor/oiss`:** OISS as a git submodule, pinned to the `v0.2` release tag. The schemas and the validator come
-  from it, and the lab writes OISS 0.2 records.
+- **`vendor/oiss`:** OISS as a git submodule, pinned to the OISS 0.3 release. The schemas and the validator come
+  from it, and the lab writes OISS 0.3 records.
 - **`lab/oiss`:** the one way the lab writes OISS.
   - `make_record` builds the envelope: the CloudEvents fields, `source` as `urn:oiss:<store>:lab:<device>`,
     a `dataschema` at the release's published schema address, the default privacy class for the record type, and
-    provenance marked synthetic.
+    provenance with the record's source kind (`source_kind`, required since OISS 0.3) and marked synthetic.
   - `check` runs the OISS validator and raises `InvalidRecord` with the reasons.
   - `Day` collects one store day, checks each record against the day's store layout, and writes it in the
     OISS simulator's day-folder layout (`store-layout.json`, one `.jsonl` per record type, `manifest.json`,
@@ -60,13 +60,13 @@ uv run oiss-validate out/lab-example/2026-11-17/store-layout.json out/lab-exampl
 
 One at a time, each in its own folder under `exercises/` with its code, tests and a README to run it.
 Code more than one exercise needs goes in `lab/`. Downloads go to the repo's `data/` and `models/`, which exercises share, and output to
-`out/`, all of which git ignores.
+`out/`, one folder per exercise such as `out/01-people-detection/`, all of which git ignores.
 
 | # | Exercise | OISS records | Status |
 |---|----------|--------------|--------|
 | 1 | [People detection on store cameras](exercises/01-people-detection/) | ZoneMetric | Ready to run |
-| 2 | Tracking, zones and queue analytics | ZoneMetric | Not started |
-| 3 | Multi-camera tracking on the floor plan | ShopperPath | Not started |
+| 2 | [Tracking, zones and queue analytics](exercises/02-tracking-zones/) | ZoneMetric | Ready to run |
+| 3 | [Multi-camera tracking on the floor plan](exercises/03-mtmc/) | ShopperPath | Ready to run |
 | 4 | Shelf detection and planogram compliance | ShelfObservation | Not started |
 | 5 | [Loss prevention verification](exercises/05-lp-verify/) | Incident, Evidence | Ready to run |
 | 6 | Video search and an MCP server | Evidence | Not started |

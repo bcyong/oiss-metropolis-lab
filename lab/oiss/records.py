@@ -2,7 +2,7 @@
 
 Every record the lab writes goes through make_record, so the envelope is filled the same
 way everywhere: CloudEvents fields, the OISS extensions, a dataschema pinned to the OISS
-commit in vendor/oiss, and provenance marked synthetic.
+commit in vendor/oiss, and provenance with the source kind and marked synthetic.
 
 Lab records are always marked synthetic, even when they come from real footage, because
 the OISS identifiers spec requires it for demo and test data, and the lab's stores and
@@ -32,6 +32,16 @@ RECORD_TYPES: dict[str, tuple[str, str]] = {
     "Task": ("task.schema.json", "operational"),
 }
 
+# OISS 0.3's provenance.sourceKind vocabulary: what kind of source sent a record, so a
+# consumer can tell sources apart without knowing their names. The vocabulary is open, but
+# the lab only writes kinds OISS names, so a typo fails here rather than reading as "other".
+SOURCE_KINDS = (
+    "shelf_robot", "shelf_camera", "shelf_label", "associate_audit", "people_counting",
+    "shopper_tracking", "loss_prevention", "vision_model", "task_management", "space_planning",
+    "item_master", "price_file", "point_of_sale", "inventory", "store_operations",
+    "integration", "other",
+)
+
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 
 
@@ -60,22 +70,28 @@ def make_record(
     subject: str,
     time: datetime | str,
     data: Mapping[str, Any],
+    source_kind: str,
     privacy: str | None = None,
     model: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Return one OISS record. rtype is the short type name, such as "ZoneMetric".
 
     data is the record's data object without provenance; make_record adds provenance with
-    system oiss-metropolis-lab, the model if given, and synthetic: true. A provenance
-    already in data is kept, but synthetic is still forced to true.
+    system oiss-metropolis-lab, source_kind as its sourceKind, the model if given, and
+    synthetic: true. A provenance already in data is kept, but sourceKind is set from
+    source_kind and synthetic is still forced to true. OISS 0.3 asks producers to send a
+    sourceKind on every record, so it is required here.
     """
     if rtype not in RECORD_TYPES:
         raise ValueError(f"unknown OISS record type {rtype!r}; expected one of {', '.join(RECORD_TYPES)}")
     schema_file, default_privacy = RECORD_TYPES[rtype]
+    if source_kind not in SOURCE_KINDS:
+        raise ValueError(f"unknown OISS source kind {source_kind!r}; expected one of {', '.join(SOURCE_KINDS)}")
 
     body = copy.deepcopy(dict(data))
     provenance = dict(body.get("provenance") or {"system": LAB_SYSTEM})
     provenance.setdefault("system", LAB_SYSTEM)
+    provenance["sourceKind"] = source_kind
     if model is not None:
         provenance["model"] = dict(model)
     provenance["synthetic"] = True
