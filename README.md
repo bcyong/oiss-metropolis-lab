@@ -1,8 +1,8 @@
 # oiss-metropolis-lab
 
-Hands-on NVIDIA Metropolis exercises for retail. Each exercise turns public store footage or shelf photos into
-[Open Intelligent Store Specification (OISS)](https://github.com/bcyong/oiss) records, so its output can be
-compared with any other source of the same records.
+A companion to [Open Intelligent Store Specification (OISS)](https://github.com/bcyong/oiss): hands-on exercises
+that turn real-world store footage and shelf photos into OISS records, using NVIDIA Metropolis models and tools.
+Each exercise's output can be compared with any other source of the same records.
 
 This repo holds the exercises and the framework they share.
 

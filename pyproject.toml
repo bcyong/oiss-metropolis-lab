@@ -1,7 +1,7 @@
 [project]
 name = "oiss-metropolis-lab"
 version = "0.1.0"
-description = "Hands-on NVIDIA Metropolis exercises that write their results as OISS records"
+description = "Exercises that turn real-world store data into OISS records, using NVIDIA Metropolis models"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

@@ -15,7 +15,7 @@ Grounding DINO needs the lab's grounding-dino extra (PyTorch, torchvision and Tr
 
     uv run --extra grounding-dino python -m shelf run --detector grounding-dino
 
-It runs on the Mac's GPU (MPS) when there is one, CUDA on an NVIDIA GPU, and the CPU
+It runs on a Mac's GPU (MPS) when there is one, CUDA on an NVIDIA GPU, and the CPU
 otherwise. The model's weights come from Hugging Face the first time, and every photo's
 detections are kept under the cache folder, so a rerun doesn't run the model again.
 """

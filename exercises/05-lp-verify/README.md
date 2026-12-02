@@ -108,7 +108,7 @@ Intel description was read (concealment or not), and how many RetailAction clips
 
 ### Your NVIDIA API key
 
-The VLM step calls build.nvidia.com's free, rate-limited endpoint. The key the OISS site uses works:
+The VLM step calls build.nvidia.com's free, rate-limited endpoint with your NVIDIA API key:
 
 ```sh
 export NVIDIA_API_KEY=nvapi-...
@@ -121,7 +121,7 @@ when available:
 export NVIDIA_VISION_MODEL=nvidia/cosmos3-nano-reasoner
 ```
 
-NVIDIA's hosted Cosmos API is off for the OISS site's key, and build.nvidia.com lists Cosmos 3 Nano
+Not every key can call NVIDIA's hosted Cosmos API, and build.nvidia.com lists Cosmos 3 Nano
 Reasoner's endpoint as deprecated from December 13, 2026.
 
 ## Run it

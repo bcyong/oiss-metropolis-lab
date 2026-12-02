@@ -1,6 +1,6 @@
 """NVIDIA's hosted API (build.nvidia.com): the OpenAI-style chat and embeddings endpoints.
 
-The key is the NVIDIA_API_KEY the OISS site uses. Free endpoints are rate limited, so calls
+The key is your NVIDIA_API_KEY from build.nvidia.com. Free endpoints are rate limited, so calls
 retry on 429 with a back-off. Nothing here uses a paid service.
 """
 
@@ -26,7 +26,7 @@ EMBED_MODEL = os.environ.get("NVIDIA_EMBED_MODEL", "nvidia/llama-3.2-nv-embedqa-
 def api_key() -> str:
     key = os.environ.get("NVIDIA_API_KEY")
     if not key:
-        raise SystemExit("Set NVIDIA_API_KEY to your build.nvidia.com key (the one the OISS site uses).")
+        raise SystemExit("Set NVIDIA_API_KEY to your build.nvidia.com key.")
     return key
 
 

@@ -90,7 +90,7 @@ retail space, so pick another of those if 072 looks wrong. `inspect-intel` print
 file's shape and a few descriptions; the loader reads the common shapes, and it says so if it
 can't match a clip.
 
-The captions, embeddings and answers use NVIDIA's hosted API with the same key as the OISS site.
+The captions, embeddings and answers use NVIDIA's hosted API with your NVIDIA API key.
 The free endpoints are rate limited, and nothing here uses a paid service.
 
 ```sh
@@ -196,7 +196,7 @@ The role is fixed when the server starts, as it would be by whoever runs the age
 - `--seconds 30`: shorter chunks find moments more precisely and cost twice the captions.
 - `--keyframes 8`: more frames per caption. It's slower, and some hosted models cap images per request.
 - `NVIDIA_VISION_MODEL=nvidia/cosmos-reason2-8b`: a Cosmos Reason model, the kind VSS captions with,
-  when available. NVIDIA's hosted Cosmos API is off for the OISS site's key, and build.nvidia.com's
+  when available. Not every key can call NVIDIA's hosted Cosmos API, and build.nvidia.com's
   page for this model now shows Cosmos 3 Nano Reasoner, deprecated from December 13, 2026.
 - `--embedder hashing --captioner none`: no network at all. Search then matches only shared words,
   and without captions only people counts and times. Compare the score.

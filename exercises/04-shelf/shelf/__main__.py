@@ -23,7 +23,7 @@ def _detector_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--prompt", default=detectors.DEFAULT_PROMPT, help="Grounding DINO text prompt, classes split by ' . '")
     p.add_argument("--threshold", type=float, default=0.3, help="Grounding DINO box score threshold")
     p.add_argument("--model", default=detectors.DEFAULT_MODEL, help="Grounding DINO model on Hugging Face (grounding-dino-base is larger and slower)")
-    p.add_argument("--device", choices=detectors.DEVICES, default="auto", help="PyTorch device for Grounding DINO (auto: the Mac's GPU, CUDA, then CPU)")
+    p.add_argument("--device", choices=detectors.DEVICES, default="auto", help="PyTorch device for Grounding DINO (auto: a Mac's GPU, CUDA, then CPU)")
     p.add_argument("--min-score", type=float, default=0.3, help="drop detections below this score")
     p.add_argument("--cache", type=Path, default=OUT / "cache", help="where each photo's detections are kept, so a rerun skips the model")
 

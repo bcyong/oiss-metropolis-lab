@@ -125,7 +125,7 @@ used as the embedding. The model is under NVIDIA's model EULA; read it on the NG
 check but not to say how good the detector is. SKU-110K's test split is 2,936 crowded shelf
 photos with every product boxed; the `gaps` command (step 5) runs Grounding DINO over 100 of
 them and scores how often it finds the empty shelf space the dataset's boxes show. It's for
-academic and non-commercial use only, so its photos stay off the OISS site.
+academic and non-commercial use only, so keep its photos off any public page.
 
 The archive is 13.6 GB and the script keeps about 3 GB (the test photos and the labels). The
 script can stream it, but a long download can time out partway; downloading it first with
