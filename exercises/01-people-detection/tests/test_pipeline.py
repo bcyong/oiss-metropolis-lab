@@ -30,12 +30,14 @@ def test_frames_read_left_sensor_of_each_camera_in_step(scenario):
 
 def test_run_writes_a_valid_store_day_and_scores_against_ground_truth(scenario, tmp_path):
     out = tmp_path / "out"
-    mcap = tmp_path / "run.mcap"
+    mcap = out / "mcap"
     results = run([scenario], fx.BlobDetector(), out, START, mcap=mcap, zones_dir=tmp_path / "no-zones", log=lambda *_: None)
     (result,) = results
     assert result.frames == fx.FRAMES and len(result.latency_ms) == 2 * fx.FRAMES
 
-    day = out / "lab-tracking" / "2026-11-17"
+    # everything in one folder: oiss/ for the store day, reports/ for scores, mcap/ for recordings
+    assert {p.name for p in out.iterdir()} == {"oiss", "reports", "mcap"}
+    day = out / "oiss" / "lab-tracking" / "2026-11-17"
     names = {p.name for p in day.iterdir()}
     assert {"manifest.json", "store-layout.json", "zone-metrics.jsonl"} <= names
     (rec,) = [json.loads(line) for line in (day / "zone-metrics.jsonl").read_text().splitlines()]
@@ -51,12 +53,12 @@ def test_run_writes_a_valid_store_day_and_scores_against_ground_truth(scenario, 
     s = result.score
     assert s["recall"] == pytest.approx(1.0) and s["precision"] == pytest.approx(1.0)
     assert s["meanPositionErrorM"] < 0.25
-    assert (out / "reports" / f"{fx.CASE}-test-blobs.md").read_text().startswith("#")
-    recording = tmp_path / f"run-{fx.CASE}.mcap"
+    assert (out / "reports" / f"{fx.CASE}.md").read_text().startswith("#")
+    recording = mcap / f"{fx.CASE}.mcap"
     assert recording_path(mcap, fx.CASE) == recording
-    assert recording.stat().st_size > 10_000 and not mcap.exists()
+    assert recording.stat().st_size > 10_000
 
-    layout = json.loads((tmp_path / f"run-{fx.CASE}.layout.json").read_text())
+    layout = json.loads((mcap / f"{fx.CASE}.layout.json").read_text())
     text = json.dumps(layout)
     for cam in fx.CAMS:
         cid = cam.lower().replace("_", "-")
@@ -253,7 +255,7 @@ def test_each_testcase_gets_its_own_recording(scenario, tmp_path):
     again = "901_lab_walk_again"
     shutil.copytree(scenario.folder, scenario.root / "testcases" / again)
     second = Scenario(scenario.root, again)
-    mcap = tmp_path / "rec" / "people.mcap"
+    mcap = tmp_path / "rec" / "people.mcap"  # a file name still works: people-<testcase>.mcap
     run([scenario, second], fx.BlobDetector(), tmp_path / "out", START, mcap=mcap, zones_dir=tmp_path / "no-zones", log=lambda *_: None)
     files = sorted(p.name for p in mcap.parent.iterdir())
     assert files == [
@@ -280,7 +282,7 @@ def test_truth_lists_each_track_and_the_shoppers_on_the_floor(scenario, capsys):
 def test_window_sets_how_long_each_zone_metric_covers(scenario, tmp_path):
     out = tmp_path / "out"
     run([scenario], fx.BlobDetector(), out, START, zones_dir=tmp_path / "no-zones", window=1, log=lambda *_: None)
-    lines = (out / "lab-tracking" / "2026-11-17" / "zone-metrics.jsonl").read_text().splitlines()
+    lines = (out / "oiss" / "lab-tracking" / "2026-11-17" / "zone-metrics.jsonl").read_text().splitlines()
     windows = [json.loads(line)["data"]["window"] for line in lines]
     assert [(w["start"][11:19], w["end"][11:19]) for w in windows] == [("09:00:00", "09:00:01"), ("09:00:01", "09:00:02")]
 

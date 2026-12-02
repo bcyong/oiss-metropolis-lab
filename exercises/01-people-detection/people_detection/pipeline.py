@@ -132,23 +132,26 @@ def run(
                 recorder = None
             if score is not None:
                 result.score = score.summary(series)
-                base = reports / f"{scenario.name}-{spec.key}"
+                base = reports / scenario.name
                 base.with_suffix(".json").write_text(json.dumps(result.score, indent=2) + "\n")
                 base.with_suffix(".md").write_text(markdown(scenario.name, spec.name, result.score))
             results.append(result)
     finally:
         if recorder:
             _close(recorder, zones, log)
-    folder = day.write(out)
-    log(f"wrote {folder}")
+    folder = day.write(out / "oiss")
+    log(f"OISS records: {folder}")
     return results
 
 
 def recording_path(mcap: Path, scenario: str) -> Path:
-    """One recording per testcase: out/people.mcap becomes out/people-<testcase>.mcap, so each
-    file covers only its own clip, with no gap where the lab day moves to the next one."""
+    """One recording per testcase, so each file covers only its own clip, with no gap where the
+    lab day moves to the next one. mcap is a folder: <folder>/<testcase>.mcap. A file name ending
+    in .mcap still works as before: out/people.mcap becomes out/people-<testcase>.mcap."""
     mcap = Path(mcap)
-    return mcap.with_name(f"{mcap.stem}-{scenario}{mcap.suffix or '.mcap'}")
+    if mcap.suffix == ".mcap":
+        return mcap.with_name(f"{mcap.stem}-{scenario}.mcap")
+    return mcap / f"{scenario}.mcap"
 
 
 def _close(recorder: Recorder, zones: list[dict], log) -> None:
