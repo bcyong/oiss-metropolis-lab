@@ -178,13 +178,15 @@ class OccupancySeries:
     def time_of(self, frame_no: int) -> datetime:
         return self.start + timedelta(seconds=frame_no / self.fps)
 
-    def windows(self, seconds: int | None = None) -> list[tuple[datetime, datetime, list[int]]]:
-        """(start, end, indexes into frames) per clock-aligned window, the series' own window
-        unless seconds is given. The last window ends at the last frame's time, so a 27-second
-        scenario gives one 27-second window at the 60-second default."""
+    def windows(
+        self, minutes: int | None = None, *, seconds: int | None = None
+    ) -> list[tuple[datetime, datetime, list[int]]]:
+        """(start, end, indexes into frames) per clock-aligned window: the series' own window,
+        or minutes or seconds if given. The last window ends at the last frame's time, so a
+        27-second scenario gives one 27-second window at the 60-second default."""
         if not self.frames:
             return []
-        seconds = check_window(seconds or self.window)
+        seconds = check_window(seconds or (minutes * 60 if minutes else self.window))
         span = timedelta(seconds=seconds)
         out: dict[datetime, list[int]] = {}
         for i, f in enumerate(self.frames):
@@ -201,10 +203,10 @@ class OccupancySeries:
         return result
 
     def records(
-        self, *, model: dict[str, str], scenario: str, seconds: int | None = None
+        self, *, model: dict[str, str], scenario: str, minutes: int | None = None, seconds: int | None = None
     ) -> list[dict]:
         recs = []
-        for start, end, idx in self.windows(seconds):
+        for start, end, idx in self.windows(minutes, seconds=seconds):
             for zone in self.zones:
                 zid = zone["id"]
                 counts = [self.counts[zid][i] for i in idx]

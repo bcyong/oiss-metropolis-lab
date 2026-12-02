@@ -108,3 +108,12 @@ def test_a_window_must_divide_an_hour():
     for bad in (0, 7, 70, -10):
         with pytest.raises(ValueError):
             check_window(bad)
+
+
+def test_windows_still_take_minutes():
+    zones = [{"id": "z", "polygon": [{"x": 0, "y": 0}, {"x": 9, "y": 0}, {"x": 9, "y": 9}, {"x": 0, "y": 9}]}]
+    series = OccupancySeries(zones, datetime.fromisoformat("2026-11-17T09:00:00-08:00"), 1.0, window=10)
+    for f in range(130):
+        series.add(f, [])
+    assert len(series.windows()) == 13
+    assert len(series.windows(1)) == len(series.windows(seconds=60)) == 3
