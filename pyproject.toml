@@ -18,6 +18,7 @@ dependencies = [
     "onnxruntime-gpu==1.26.0; sys_platform == 'linux' and platform_machine == 'x86_64'",
     "opencv-python-headless>=5.1.0.95",
     "scipy>=1.17.1",
+    "tokenizers>=0.23.3",  # exercise 4: Grounding DINO's text prompt
 ]
 
 [project.optional-dependencies]
@@ -26,13 +27,6 @@ dependencies = [
 cuda = [
     "onnxruntime-gpu[cuda]==1.26.0; sys_platform == 'linux' and platform_machine == 'x86_64'",
     "nvidia-cudnn-cu12>=9.10,<9.11; sys_platform == 'linux' and platform_machine == 'x86_64'",
-]
-# Exercise 4's Grounding DINO detector, run locally through Hugging Face. Large (PyTorch), so
-# it's only installed when asked for: uv run --extra grounding-dino ...
-grounding-dino = [
-    "torch>=2.15.0",
-    "torchvision>=0.29.2",
-    "transformers>=5.25.0",
 ]
 
 [dependency-groups]

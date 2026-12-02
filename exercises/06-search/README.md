@@ -2,7 +2,7 @@
 
 Ask plain-English questions about hours of store video and get answers that cite OISS records
 and clips, the way Ask the store in the OISS demo does for records. This is NVIDIA's Video Search
-and Summarization (VSS) blueprint at lab scale, on a Mac with NVIDIA's hosted models, and it puts
+and Summarization (VSS) blueprint at lab scale, on a Mac or a Linux machine with an NVIDIA GPU, with NVIDIA's hosted models, and it puts
 the search behind an MCP server so any agent can use it.
 
 ```text
@@ -57,12 +57,12 @@ Neither dataset has wall-clock times, so the lab puts both on its lab day, 2026-
 9:00 AM Pacific. SmartSpaces goes in store `lab-smartspaces` and the Intel clips in `lab-lp`, under
 `out/06-search/` so they don't overwrite exercise 3's and 5's days for the same stores.
 
-## Setup on your Mac
+## Setup
 
 The detector comes from the lab's shared `lab.detectors`, the same code exercise 1 uses; this
 exercise imports nothing from another exercise's folder. Use PeopleNet Transformer v2 on Core ML,
-the setting exercise 1 found most accurate. Its download needs a one-time rewrite into standard
-ONNX operators before Core ML can run it. From the repo root:
+the setting exercise 1 found most accurate, or on CUDA with an NVIDIA GPU. Its download needs a one-time
+rewrite into standard ONNX operators before ONNX Runtime can run it. From the repo root:
 
 ```sh
 uv sync
@@ -101,6 +101,10 @@ Then the SmartSpaces cameras, five minutes each to start, then in full:
 uv run python -m video_search index smartspaces --scene scene_072 --model peoplenet-transformer --provider coreml --minutes 5
 uv run python -m video_search index smartspaces --scene scene_072 --model peoplenet-transformer --provider coreml
 ```
+
+On Linux with an NVIDIA GPU, the detector runs with `--provider cuda` instead (`cuda:1` for the second GPU
+`nvidia-smi` lists), after the CUDA setup in the main README. Captions, embeddings and answers come
+from NVIDIA's hosted models either way.
 
 Add any other exercise's store days, so the agent can cite their records too (exercise 1's
 ZoneMetrics, for example):

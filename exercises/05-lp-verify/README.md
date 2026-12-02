@@ -46,7 +46,7 @@ Every record goes into one OISS store day, `lab-lp` on 2026-11-24, at privacy cl
 Downloads go to the repo's shared `data/` and `models/` folders and output to `out/05-lp-verify/`,
 which git ignores, as in every exercise.
 
-## Setup on your Mac
+## Setup
 
 After the setup in the main README. Every command below runs from the repo root.
  Install ffmpeg so the blurred clips are
