@@ -10,9 +10,20 @@ dependencies = [
     "huggingface-hub>=2.5.0",
     "numpy>=2.4.6",
     "oiss-validate",
-    "onnxruntime>=1.32.0",
+    # ONNX Runtime with Core ML on a Mac. On Linux x86_64 the GPU build, which also runs on the CPU; 1.26 is
+    # its last PyPI release built for CUDA 12, since CUDA 13 dropped Pascal GPUs such as the GTX 10 series.
+    "onnxruntime>=1.32.0; sys_platform != 'linux' or platform_machine != 'x86_64'",
+    "onnxruntime-gpu==1.26.0; sys_platform == 'linux' and platform_machine == 'x86_64'",
     "opencv-python-headless>=5.1.0.95",
     "scipy>=1.17.1",
+]
+
+[project.optional-dependencies]
+# uv sync --extra cuda: the CUDA 12 and cuDNN libraries --provider cuda needs, as wheels, so no system CUDA
+# install is needed beyond the NVIDIA driver. cuDNN 9.11 and later fail on Pascal GPUs (compute 6.x).
+cuda = [
+    "onnxruntime-gpu[cuda]==1.26.0; sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "nvidia-cudnn-cu12>=9.10,<9.11; sys_platform == 'linux' and platform_machine == 'x86_64'",
 ]
 
 [dependency-groups]

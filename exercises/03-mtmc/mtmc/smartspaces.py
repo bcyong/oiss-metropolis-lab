@@ -159,21 +159,27 @@ def load_scene(folder: Path, cameras: list[int] | None = None, truth: bool = Tru
     cams = []
     for cid, d in present:
         H, P, keys = read_calibration(d / "calibration.json")
+        # In order of preference when two fit equally well: the stored homography, then the one from P.
         candidates: list[tuple[str, np.ndarray]] = []
-        if P is not None:
-            candidates.append(("projection matrix", floor_homography(P)))
         if H is not None:
             candidates += [("homography, world to image", H), ("homography, image to world", np.linalg.inv(H))]
+        if P is not None:
+            candidates.append(("projection matrix", floor_homography(P)))
         if not candidates:
             raise ValueError(f"{d / 'calibration.json'} has no 3x3 homography or 3x4 projection matrix; keys: {keys}")
         residual = None
         if gt is not None:
             rows = gt[gt[:, 0] == cid]
             rows = rows[:: max(1, len(rows) // 2000)]
-            scored = sorted(((_residual(Hc, rows), name, Hc) for name, Hc in candidates), key=lambda t: t[0])
-            residual, chosen, Hw = scored[0]
-        else:
-            chosen, Hw = candidates[0]
+            # Compared to 0.1 mm, so rounding noise, which differs between CPUs and math libraries,
+            # can't pick between two that fit equally well; then the order above decides.
+            scored = sorted(
+                ((_residual(Hc, rows), i, name, Hc) for i, (name, Hc) in enumerate(candidates)),
+                key=lambda t: (round(t[0], 4), t[1]),
+            )
+            residual, _, chosen, Hw = scored[0]
+        else:  # without truth to score them, P is the one whose direction is known
+            chosen, Hw = candidates[-1] if P is not None else candidates[0]
         pose = pose_from_projection(P, SIZE) if P is not None else pose_from_homography(Hw, SIZE)
         note = f"{chosen} (keys: {', '.join(keys)})"
         cams.append(Camera(cid, d.name, d, Hw, P, pose, note, residual))
