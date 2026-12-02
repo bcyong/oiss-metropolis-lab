@@ -68,7 +68,7 @@ def run(
     zones = layout["data"]["zones"]
     frame = FloorFrame.from_bounds(scenarios[0].floor_bounds)
     day = Day(layout, f"{day_start:%Y-%m-%d}")
-    recorder = Recorder(mcap) if mcap else None
+    recorder = None
     reports = out / "reports"
     reports.mkdir(parents=True, exist_ok=True)
     spec = detector.spec
@@ -79,6 +79,8 @@ def run(
             log(f"{scenario.name}: {len(scenario.cameras)} cameras from {start:%H:%M}")
             cams = {c.name: c for c in scenario.cameras}
             series = OccupancySeries(zones, start, scenario.fps)
+            if mcap:
+                recorder = Recorder(recording_path(mcap, scenario.name))
             gt = scenario.ground_truth
             score = Score() if gt else None
             result = ScenarioResult(scenario.name)
@@ -124,6 +126,9 @@ def run(
                 day.add(rec)
                 if recorder:
                     recorder.json("/oiss/zone_metrics", datetime.fromisoformat(rec["time"]), rec)
+            if recorder:
+                _close(recorder, zones, log)
+                recorder = None
             if score is not None:
                 result.score = score.summary(series)
                 base = reports / f"{scenario.name}-{spec.key}"
@@ -132,12 +137,23 @@ def run(
             results.append(result)
     finally:
         if recorder:
-            recorder.close()
-            layout = recorder.write_layout([(z["id"], z.get("name", z["id"])) for z in zones])
-            log(f"Foxglove layout: {layout}")
+            _close(recorder, zones, log)
     folder = day.write(out)
     log(f"wrote {folder}")
     return results
+
+
+def recording_path(mcap: Path, scenario: str) -> Path:
+    """One recording per testcase: out/people.mcap becomes out/people-<testcase>.mcap, so each
+    file covers only its own clip, with no gap where the lab day moves to the next one."""
+    mcap = Path(mcap)
+    return mcap.with_name(f"{mcap.stem}-{scenario}{mcap.suffix or '.mcap'}")
+
+
+def _close(recorder: Recorder, zones: list[dict], log) -> None:
+    recorder.close()
+    layout = recorder.write_layout([(z["id"], z.get("name", z["id"])) for z in zones])
+    log(f"recording: {recorder.path}, Foxglove layout: {layout}")
 
 
 def floor_message(zones: list[dict], people, points, dets: dict, truth_plan, dropped: dict | None = None) -> dict:

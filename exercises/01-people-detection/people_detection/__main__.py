@@ -27,6 +27,7 @@ from lab.detectors.views import parse_rotations, with_views
 from lab.perceive.occupancy import Placement
 from lab.perceive.dataset import Scenario
 from .pipeline import run
+from .truth import markdown as truth_markdown, summarize as summarize_truth
 from .sweep import markdown as sweep_markdown
 from .sweep import sweep
 
@@ -52,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--data", type=Path, default=DATA)
     r.add_argument("--out", type=Path, help="default out/<model>")
     r.add_argument("--start", default=DEFAULT_START, help="lab-day time of the first scenario's first frame")
-    r.add_argument("--mcap", type=Path, help="also record frames and boxes to this MCAP file")
+    r.add_argument("--mcap", type=Path, help="also record frames and boxes for Foxglove: out/people.mcap writes out/people-<testcase>.mcap per testcase")
     r.add_argument("--stride", type=int, default=1, help="use every Nth frame")
     r.add_argument("--limit", type=int, help="stop after this many frames per scenario")
     r.add_argument("--anchor", choices=["center", "bottom"], default="center")
@@ -103,6 +104,10 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--frames", type=int, default=60)
     b.add_argument("--data", type=Path, default=DATA)
     b.add_argument("--out", type=Path, default=ROOT / "out" / "reports" / "latency.md")
+
+    t = sub.add_parser("truth", help="list a testcase's ground-truth tracks and the shoppers they put on the floor, frame by frame")
+    t.add_argument("scenarios", nargs="+")
+    t.add_argument("--data", type=Path, default=DATA)
 
     a = sub.add_parser("align", help="check each camera is in step and in place: score its own points with its frames shifted")
     a.add_argument("scenario")
@@ -161,6 +166,11 @@ def _run(args) -> int:
                     f"{z} {v['countMAE']}" for z, v in res.score["zones"].items()
                 )
             print(line)
+        return 0
+
+    if args.cmd == "truth":
+        for name in args.scenarios:
+            print(truth_markdown(summarize_truth(Scenario(args.data, name))))
         return 0
 
     if args.cmd == "align":

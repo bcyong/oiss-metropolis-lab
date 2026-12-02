@@ -12,7 +12,7 @@ from lab.oiss import check
 from lab.perceive.dataset import Scenario
 from lab.detectors import Detection, IgnoreZones
 from lab.detectors.ignore import learn_from_frames
-from people_detection.pipeline import floor_message, run
+from people_detection.pipeline import floor_message, recording_path, run
 
 START = datetime.fromisoformat("2026-11-17T09:00:00-08:00")
 
@@ -52,9 +52,11 @@ def test_run_writes_a_valid_store_day_and_scores_against_ground_truth(scenario, 
     assert s["recall"] == pytest.approx(1.0) and s["precision"] == pytest.approx(1.0)
     assert s["meanPositionErrorM"] < 0.25
     assert (out / "reports" / f"{fx.CASE}-test-blobs.md").read_text().startswith("#")
-    assert mcap.stat().st_size > 10_000
+    recording = tmp_path / f"run-{fx.CASE}.mcap"
+    assert recording_path(mcap, fx.CASE) == recording
+    assert recording.stat().st_size > 10_000 and not mcap.exists()
 
-    layout = json.loads((tmp_path / "run.layout.json").read_text())
+    layout = json.loads((tmp_path / f"run-{fx.CASE}.layout.json").read_text())
     text = json.dumps(layout)
     for cam in fx.CAMS:
         cid = cam.lower().replace("_", "-")
@@ -163,7 +165,7 @@ def test_ignore_zones_drop_a_lamp_the_detector_calls_a_person(scenario, tmp_path
     mcap = tmp_path / "ignore.mcap"
     (after,) = run([scenario], det, tmp_path / "b", START, mcap=mcap, zones_dir=tmp_path / "no-zones", ignore=zones, log=lambda *_: None)
     assert after.score["precision"] == pytest.approx(1.0) and after.score["recall"] == pytest.approx(1.0)
-    assert f'"/{lamp_cam.lower().replace("_", "-")}/ignore"' in (tmp_path / "ignore.layout.json").read_text()
+    assert f'"/{lamp_cam.lower().replace("_", "-")}/ignore"' in (tmp_path / f"ignore-{fx.CASE}.layout.json").read_text()
 
     msg = floor_message([], [], [], {lamp_cam: []}, None, {lamp_cam: [Detection("person", 0.45, 5, 5, 40, 60)]})
     assert msg["cameras"][0]["ignored"] == 1
@@ -243,3 +245,33 @@ def test_align_learns_a_steady_step_and_the_correction_puts_the_camera_back(scen
     fixed = FloorOffsets({off: (1.0 + dx, dy)})
     rows = {r["camera"]: r for r in align(scenario, fx.BlobDetector(), frames=20, max_shift=2, offsets=fixed, log=lambda *_: None)}
     assert rows[off]["medianMAt0"] < 0.2
+
+
+def test_each_testcase_gets_its_own_recording(scenario, tmp_path):
+    import shutil
+
+    again = "901_lab_walk_again"
+    shutil.copytree(scenario.folder, scenario.root / "testcases" / again)
+    second = Scenario(scenario.root, again)
+    mcap = tmp_path / "rec" / "people.mcap"
+    run([scenario, second], fx.BlobDetector(), tmp_path / "out", START, mcap=mcap, zones_dir=tmp_path / "no-zones", log=lambda *_: None)
+    files = sorted(p.name for p in mcap.parent.iterdir())
+    assert files == [
+        f"people-{fx.CASE}.layout.json",
+        f"people-{fx.CASE}.mcap",
+        f"people-{again}.layout.json",
+        f"people-{again}.mcap",
+    ]
+
+
+def test_truth_lists_each_track_and_the_shoppers_on_the_floor(scenario, capsys):
+    from people_detection.__main__ import main
+    from people_detection.truth import runs, summarize
+
+    assert runs([0, 0, 2, 2, 1]) == [(0, 1, 0), (2, 3, 2), (4, 4, 1)]
+    s = summarize(scenario)
+    assert len(s["tracks"]) == 2 and s["frames"] == fx.FRAMES
+    # one walker from frame 0, a second person from frame 10 (see the store-day test)
+    assert s["onFloor"] == [(0, 9, 1), (10, fx.FRAMES - 1, 2)]
+    assert main(["truth", fx.CASE, "--data", str(scenario.root)]) == 0
+    assert "| 10-29 |" in capsys.readouterr().out
