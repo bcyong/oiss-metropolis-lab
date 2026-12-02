@@ -42,6 +42,7 @@ class ShelfPhoto:
     height: int
     products: list[Box] = field(default_factory=list)
     prices: list[Box] = field(default_factory=list)
+    labels: Path | None = None  # the annotation file the boxes came from
 
     def image(self) -> np.ndarray:
         img = cv2.imread(str(self.path), cv2.IMREAD_COLOR)
@@ -68,13 +69,15 @@ def _images(root: Path) -> dict[str, Path]:
     return found
 
 
-def _supervisely(root: Path, images: dict[str, Path]) -> list[ShelfPhoto]:
-    """One JSON per photo, named after it (001.jpg.json, or 001.json), with size and
-    objects. Found by shape, in any folder: ann/ in a Supervisely export, annotations/ in
-    other downloads."""
+def _supervisely_files(root: Path, images: dict[str, Path]) -> list[tuple[str, Path, dict]]:
+    """(image name, file, contents) for each per-photo JSON with size and objects, named
+    after its photo (001.jpg.json, or 001.json), in any folder: ann/ in a Supervisely
+    export, annotations/ in other downloads."""
     stems = {Path(n).stem: n for n in images}
-    photos = []
+    found = []
     for ann in sorted(root.rglob("*.json")):
+        if ann.name.startswith("._"):
+            continue  # macOS resource forks copied off a zip
         base = ann.name[: -len(".json")]
         image_name = base if base in images else stems.get(base)
         if image_name is None:
@@ -83,17 +86,38 @@ def _supervisely(root: Path, images: dict[str, Path]) -> list[ShelfPhoto]:
             a = json.loads(ann.read_text())
         except (ValueError, UnicodeDecodeError):
             continue
-        if not (isinstance(a, dict) and "objects" in a and "size" in a):
+        if isinstance(a, dict) and "objects" in a and "size" in a:
+            found.append((image_name, ann, a))
+    return found
+
+
+def label_folders(root: Path | str) -> dict[Path, int]:
+    """Each folder under root holding per-photo label files, with how many it holds."""
+    root = Path(root)
+    counts: dict[Path, int] = {}
+    for _, ann, _ in _supervisely_files(root, _images(root)):
+        counts[ann.parent] = counts.get(ann.parent, 0) + 1
+    return counts
+
+
+def _supervisely(root: Path, images: dict[str, Path]) -> list[ShelfPhoto]:
+    """One photo per image name: a download with the labels in more than one folder (a
+    copy, or an export beside the original) gives each photo once, from the first folder
+    in name order."""
+    photos: dict[str, ShelfPhoto] = {}
+    for image_name, ann, a in _supervisely_files(root, images):
+        name = Path(image_name).stem
+        if name in photos:
             continue
-        photo = ShelfPhoto(Path(image_name).stem, images[image_name], a["size"]["width"], a["size"]["height"])
+        photo = ShelfPhoto(name, images[image_name], a["size"]["width"], a["size"]["height"], labels=ann)
         for obj in a.get("objects", []):
             pts = obj.get("points", {}).get("exterior") or []
             if len(pts) < 2:
                 continue
             xs, ys = [p[0] for p in pts], [p[1] for p in pts]
             _add(photo, _label(obj.get("classTitle", "")), min(xs), min(ys), max(xs), max(ys))
-        photos.append(photo)
-    return photos
+        photos[name] = photo
+    return list(photos.values())
 
 
 def _coco(path: Path, images: dict[str, Path]) -> list[ShelfPhoto]:

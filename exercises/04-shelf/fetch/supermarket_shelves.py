@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from shelf.dataset import load_shelves  # noqa: E402
+from shelf.dataset import label_folders, load_shelves  # noqa: E402
 
 PAGE = "https://humansintheloop.org/resources/datasets/supermarket-shelves-dataset/"
 
@@ -82,6 +82,11 @@ def main() -> None:
     photos = load_shelves(args.dest)
     boxes = sum(len(ph.products) + len(ph.prices) for ph in photos)
     print(f"{len(photos)} photos, {boxes} boxes in {args.dest}")
+    folders = label_folders(args.dest)
+    if len(folders) > 1:
+        print("Labels are in more than one folder; each photo is read once, from the first:")
+        for folder, n in sorted(folders.items()):
+            print(f"  {folder.relative_to(args.dest)}: {n} label files")
     if len(photos) != 45 or boxes != 11743:
         print("The publisher's page says 45 photos and 11,743 boxes; check that the whole download is there.")
 

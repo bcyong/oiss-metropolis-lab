@@ -80,3 +80,14 @@ def test_fetch_takes_the_folder_with_the_labels(tmp_path):
     assert run.returncode == 0, run.stderr
     assert "taking the folder above it" in run.stdout and "1 photos, 37 boxes" in run.stdout
     assert [p.name for p in load_shelves(dest)] == ["shelf_01"]
+
+
+def test_labels_in_two_folders_give_each_photo_once(tmp_path):
+    root = F.write_images_annotations(tmp_path / "dl")
+    F.write_supervisely(root)  # the same photo and labels again, under ds/img and ds/ann
+    (root / "ds" / "annotations" / "._shelf_01.jpg.json").write_bytes(b"\x00\x05\x16\x07")  # a macOS fork
+    photos = load_shelves(root)
+    assert [p.name for p in photos] == ["shelf_01"] and len(photos[0].products) == 29
+    from shelf.dataset import label_folders
+
+    assert sorted(f.name for f in label_folders(root)) == ["ann", "annotations"]
