@@ -114,6 +114,7 @@ def layout_record(scenario: Scenario, day_start: datetime, zones_dir: Path | Non
         "StoreLayout",
         store=STORE,
         device="layout",
+        source_kind="space_planning",
         id=f"map-{STORE}-{scenario.scene_key}-{day_start:%Y-%m-%d}".replace("_", "-"),
         subject=STORE,
         time=day_start,

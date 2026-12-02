@@ -49,9 +49,9 @@ each step to its Metropolis counterpart.
 5. **Count.** People are counted in each zone, every frame. By default the store has one zone,
    `sales-floor`, over the whole tracked area. A zone file in `zones/` can split it into aisles
    (see [Things to try](#things-to-try)).
-6. **Publish.** Each one-minute window becomes one `ZoneMetric` record per zone. Its `avgOccupancy`
+6. **Publish.** Each one-minute window (`--window` changes it) becomes one `ZoneMetric` record per zone. Its `avgOccupancy`
    and `peakOccupancy` are the mean and maximum per-frame count, and its `confidence` is the mean
-   detection score of the people counted. Each record is an OISS v0.2 CloudEvents envelope, checked
+   detection score of the people counted. Each record is an OISS v0.3 CloudEvents envelope, checked
    against the OISS schemas as it's written. The records are saved as a store day: a
    `store-layout.json` with the floor plan, cameras and zones, then `zone-metrics.jsonl`. Records
    are marked synthetic, because the store and its IDs are made up even though the footage is real.
@@ -71,7 +71,7 @@ analytics or agent platform can read it. This exercise plays the part of a foot-
 its only output is OISS, so it can sit beside any other source of the same records.
 
 Each run writes one OISS store day for the lab's made-up store, `lab-tracking`, under
-`out/<model>/lab-tracking/<date>/`:
+`out/01-people-detection/<model>/oiss/lab-tracking/<date>/`:
 
 - **`store-layout.json`:** one `StoreLayout` record, the floor plan in meters, with each camera's
   position and the zones. The `ZoneMetric` records refer to these zones by ID.
@@ -92,9 +92,9 @@ made up, and the window is two seconds long because a 30-frame run is two second
   "type": "oiss.ZoneMetric",
   "time": "2026-11-17T09:00:02.000-08:00",
   "subject": "sales-floor",
-  "dataschema": "https://raw.githubusercontent.com/bcyong/oiss/v0.2/schemas/v0.2/zone-metric.schema.json",
+  "dataschema": "https://raw.githubusercontent.com/bcyong/oiss/v0.3/schemas/v0.3/zone-metric.schema.json",
   "datacontenttype": "application/json",
-  "oissversion": "0.2",
+  "oissversion": "0.3",
   "oissstore": "lab-tracking",
   "oissprivacy": "aggregate",
   "data": {
@@ -104,6 +104,7 @@ made up, and the window is two seconds long because a 30-frame run is two second
     "confidence": 0.817,
     "provenance": {
       "system": "oiss-metropolis-lab",
+      "sourceKind": "people_counting",
       "model": { "name": "PeopleNet Transformer v2", "version": "deployable_v1.0" },
       "synthetic": true
     }
@@ -113,8 +114,10 @@ made up, and the window is two seconds long because a 30-frame run is two second
 
 - **`oissprivacy: aggregate`:** the record holds counts only, nothing about any one person.
 - **`provenance`:** which system and model made it, so a consumer can weigh or compare sources.
-  `synthetic: true` is required for demo and test data, and the store is made up.
-- **Validation:** every record is checked against the OISS v0.2 schemas as it's written, with the
+  `sourceKind: people_counting` says what kind of source it is, so a consumer can tell it from a
+  shopper tracker or a shelf camera without knowing the lab's name. `synthetic: true` is required for
+  demo and test data, and the store is made up.
+- **Validation:** every record is checked against the OISS v0.3 schemas as it's written, with the
   validator from the `vendor/oiss` submodule, and against the day's store layout (a `ZoneMetric`
   must name a zone the layout has). A record that fails stops the run.
 
@@ -127,7 +130,7 @@ made up, and the window is two seconds long because a 30-frame run is two second
 | Model rewrite | The `onnx` package, which turns the transformer's TensorRT attention plugin into GridSample operators so any ONNX runtime can run it | `lab/detectors/portable.py` |
 | Video and math | OpenCV (decoding and resizing), NumPy (camera geometry, merging, counting) | `lab/perceive/` |
 | Data | Perceive multiview retail tracking dataset on Hugging Face, via `huggingface_hub` | `lab/perceive/fetch.py` |
-| Output | OISS v0.2 `ZoneMetric` and `StoreLayout` records, checked by the OISS validator from the pinned `vendor/oiss` submodule | `lab/oiss/` |
+| Output | OISS v0.3 `ZoneMetric` and `StoreLayout` records, checked by the OISS validator from the pinned `vendor/oiss` submodule | `lab/oiss/` |
 | Review | MCAP recording, with a Foxglove layout built for the cameras in each run | `lab/recording.py` |
 | Tooling | uv for Python and packages, pytest, GitHub Actions CI | repo root |
 
@@ -150,7 +153,7 @@ exercise 3 covers.
 
 Every command runs from the repo root, after the setup in the [main README](../../README.md)
 (`git clone --recurse-submodules`, then `uv sync`). Downloads go to `data/` and `models/`, output to
-`out/`, and git ignores all three.
+`out/01-people-detection/`, and git ignores all three.
 
 ### 1. Get the video
 
@@ -184,7 +187,7 @@ uv run python -m lab.detectors inspect peoplenet-transformer
 ### 3. Run a short check
 
 ```sh
-uv run python -m people_detection run 007_site03_sparse_tracks --model peoplenet-transformer --provider coreml --limit 30 --mcap out/people.mcap
+uv run python -m people_detection run 007_site03_sparse_tracks --model peoplenet-transformer --provider coreml --limit 30 --mcap
 ```
 
 This runs the first 30 frames of one testcase, six images per frame. It takes about a minute on an
@@ -197,27 +200,43 @@ Apple silicon Mac and ends with a line like:
 ### 4. Run both testcases in full
 
 ```sh
-uv run python -m people_detection run 006_site03_tracks 007_site03_sparse_tracks --model peoplenet-transformer --provider coreml --mcap out/people.mcap
+uv run python -m people_detection run 006_site03_tracks 007_site03_sparse_tracks --model peoplenet-transformer --provider coreml --mcap
 ```
 
 Every frame of both clips runs, so this takes much longer. The two testcases are laid out on one
 lab day, 2026-11-17, one after the other from 9:00 AM Pacific, since the dataset has no recording
-dates. Output goes to `out/peoplenet-transformer/`:
+dates. Everything the run writes goes in one folder per model, `out/01-people-detection/peoplenet-transformer/`:
 
-- `lab-tracking/2026-11-17/`: the OISS store day, with `store-layout.json`, `zone-metrics.jsonl`
-  and `manifest.json`.
-- `reports/<testcase>-peoplenet-transformer.md`: the score against the ground truth.
+```text
+out/01-people-detection/peoplenet-transformer/
+  oiss/                         the OISS data
+    index.json                  the store days in this folder
+    lab-tracking/2026-11-17/    one store day: store-layout.json, zone-metrics.jsonl, manifest.json
+  mcap/                         the Foxglove recordings, one per testcase
+    006_site03_tracks.mcap        with 006_site03_tracks.layout.json beside it
+    007_site03_sparse_tracks.mcap with 007_site03_sparse_tracks.layout.json beside it
+  reports/                      scores against the ground truth: <testcase>.md and .json
+```
+
+Each recording covers only its own clip, so neither has a gap where the lab day moves from one clip
+to the next. `--mcap` with a folder after it records there instead, and `--out` moves the whole
+folder.
+
+Both clips are under a minute, so the store day holds three records: the `StoreLayout` and one
+`ZoneMetric` per testcase. For more, add `--window 10` to the command: each record then covers ten
+seconds, giving three for 006 and four for 007, eight records in all.
 
 The records were validated as they were written. To check them again with the OISS validator:
 
 ```sh
-uv run oiss-validate out/peoplenet-transformer/lab-tracking/2026-11-17/store-layout.json out/peoplenet-transformer/lab-tracking/2026-11-17/*.jsonl
+uv run oiss-validate out/01-people-detection/peoplenet-transformer/oiss/lab-tracking/2026-11-17/store-layout.json out/01-people-detection/peoplenet-transformer/oiss/lab-tracking/2026-11-17/*.jsonl
 ```
 
 ### 5. Look at it in Foxglove
 
-Open `out/people.mcap` in Foxglove. Then import the layout the run wrote beside it,
-`out/people.layout.json`, from the Layouts menu (import from file). The run builds the layout from
+Each testcase has its own recording in `out/01-people-detection/peoplenet-transformer/mcap/`, so the short check in step 3 gives
+`007_site03_sparse_tracks.mcap` there. Open one in Foxglove. Then import the layout the run wrote
+beside it, such as `007_site03_sparse_tracks.layout.json`, from the Layouts menu (import from file). The run builds the layout from
 the cameras in the recording:
 
 - **Cameras:** one image panel per camera. The model's person boxes are green, and the ground
@@ -231,6 +250,17 @@ The topics are `/<camera>/image`, `/<camera>/people` (boxes with scores), `/<cam
 `/<camera>/ignore` (with `--ignore`), `/floor/people` (merged people, per-zone counts beside the
 truth's, and per-camera box counts) and `/oiss/zone_metrics`.
 
+The truth count is only as full as the dataset's tracks. To see which shoppers a testcase tracks, and
+how many it puts on the floor at each moment:
+
+```sh
+uv run python -m people_detection truth 006_site03_tracks 007_site03_sparse_tracks
+```
+
+It lists each track's first and last frame, any frames missing in between and any points off the
+floor area, then the truth count as stretches of frames. A shopper on camera with no amber circle
+isn't in the tracks, and the lab's boxes on them count against its precision.
+
 ### Main options for `run`
 
 | Option | Default | What it does |
@@ -239,8 +269,10 @@ truth's, and per-camera box counts) and `/oiss/zone_metrics`.
 | `--provider` | `cpu` | `coreml` on a Mac, `cuda` with an NVIDIA GPU |
 | `--limit N` | whole clip | stop after N frames per testcase |
 | `--stride N` | 1 | use every Nth frame |
+| `--window SECONDS` | 60 | how long each `ZoneMetric` covers; must divide an hour, such as 10, 30 or 60 |
 | `--threshold` | the model's own | person score cut-off (0.5 for the transformer, 0.4 for PeopleNet) |
-| `--mcap PATH` | none | also write a Foxglove recording |
+| `--mcap [FOLDER]` | none | also write a Foxglove recording per testcase, to `mcap/` in the output folder or the folder given |
+| `--out FOLDER` | `out/01-people-detection/<model>` | where the run writes everything |
 | `--ignore PATH` | none | drop boxes in learned ignore zones (see below) |
 | `--offsets PATH` | none | move a camera's floor points by a learned correction (see below) |
 
@@ -260,6 +292,14 @@ From runs on an Apple silicon Mac, with the default single zone:
 
 Count error is the mean absolute difference between the lab's per-frame count and the ground
 truth's. All settings were chosen on 007, so 006 is the fairer test.
+
+007's ground truth tracks only two shoppers, though more are on camera. Its truth count is 2 for
+the first 27.3 seconds and 1 after that, whoever else walks through. A person the lab finds who
+isn't one of those two is scored as a false detection and adds to the count error, so 007's scores
+read worse than the detector is. The dataset doesn't say why: its testcases named `sparse_tracks`
+aren't explained, and its own results list 2 annotated tracks for 007 against 5 people its tracker
+found. 006's truth count changes as shoppers come and go, from one to three. The `truth` command
+lists any testcase's tracks.
 
 - **The transformer is the better detector here.** PeopleNet learned people seen from the side,
   and these cameras look nearly straight down. Turning each frame four ways, and masking a lamp
@@ -282,7 +322,7 @@ truth's. All settings were chosen on 007, so 006 is the fairer test.
    uv run python -m people_detection bench 007_site03_sparse_tracks --models peoplenet,peoplenet-transformer --providers cpu,coreml
    ```
 
-   It writes `out/reports/latency.md`, with network and end-to-end milliseconds per image.
+   It writes `out/01-people-detection/reports/latency.md`, with network and end-to-end milliseconds per image.
 2. **Fit PeopleNet to ceiling cameras.** Three input fixes, all in `lab/detectors` so any exercise
    can use them:
    - `--threshold 0.2`: a lower person cut-off.
@@ -291,7 +331,7 @@ truth's. All settings were chosen on 007, so 006 is the fairer test.
      so anyone upright in some view is found. Each turn is one more network pass.
 
    `sweep` scores every combination against the ground truth and names the best, writing
-   `out/peoplenet/reports/sweep-<testcase>.md`:
+   `out/01-people-detection/peoplenet/reports/sweep-<testcase>.md`:
 
    ```sh
    uv run python -m people_detection sweep 007_site03_sparse_tracks --provider coreml
@@ -304,14 +344,14 @@ truth's. All settings were chosen on 007, so 006 is the fairer test.
 
    ```sh
    uv run python -m people_detection ignore 007_site03_sparse_tracks --provider coreml --rotations 0,90,180,270
-   uv run python -m people_detection run 007_site03_sparse_tracks --provider coreml --rotations 0,90,180,270 --ignore out/peoplenet/ignore/007_site03_sparse_tracks.json --limit 60 --mcap out/peoplenet.mcap
+   uv run python -m people_detection run 007_site03_sparse_tracks --provider coreml --rotations 0,90,180,270 --ignore out/01-people-detection/peoplenet/ignore/007_site03_sparse_tracks.json --limit 60 --mcap
    ```
 
    The zones are saved in image pixels, and the recording outlines them in gray, so check in
    Foxglove that each one sits on a thing, not on a shelf where shoppers stop. The command also
    lists each camera's near misses. Add one by hand with `--zone CAMERA:x1,y1,x2,y2`. To learn again
    from the saved boxes without rerunning the detector, pass
-   `--from-boxes out/peoplenet/ignore/<testcase>.boxes.json`.
+   `--from-boxes out/01-people-detection/peoplenet/ignore/<testcase>.boxes.json`.
 4. **Move the anchor.** `--anchor bottom --height 0` places each person at the box's bottom edge on
    the floor, instead of its center at torso height. Compare the scores.
 5. **Draw zones.** Add `zones/site03_scene03.zones.json` in this folder to count by aisle or at the
@@ -329,7 +369,7 @@ truth's. All settings were chosen on 007, so 006 is the fairer test.
    whose points sit a steady distance from the shoppers, has calibration that doesn't match the floor.
    `--camera <name>` lists that camera's points frame by frame, and `--frames 120 --stride 10` covers
    more of a long clip. `align` saves each steady error of 0.5 m or more to
-   `out/<model>/offsets/<testcase>.json`. Pass that file to `run` or `align` with `--offsets` to
+   `out/01-people-detection/<model>/offsets/<testcase>.json`. Pass that file to `run` or `align` with `--offsets` to
    correct the camera. Check a correction on another testcase from the same site, because it's only
    proven where the first clip's shoppers stood.
 

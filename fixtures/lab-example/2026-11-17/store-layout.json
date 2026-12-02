@@ -5,9 +5,9 @@
   "type": "oiss.StoreLayout",
   "time": "2026-11-17T06:00:00-08:00",
   "subject": "lab-example",
-  "dataschema": "https://raw.githubusercontent.com/bcyong/oiss/v0.2/schemas/v0.2/store-layout.schema.json",
+  "dataschema": "https://raw.githubusercontent.com/bcyong/oiss/v0.3/schemas/v0.3/store-layout.schema.json",
   "datacontenttype": "application/json",
-  "oissversion": "0.2",
+  "oissversion": "0.3",
   "oissstore": "lab-example",
   "oissprivacy": "operational",
   "data": {
@@ -66,6 +66,7 @@
     ],
     "provenance": {
       "system": "oiss-metropolis-lab",
+      "sourceKind": "space_planning",
       "synthetic": true
     }
   }
