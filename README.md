@@ -87,7 +87,7 @@ Code more than one exercise needs goes in `lab/`. Downloads go to the repo's `da
 | 2 | [Tracking, zones and queue analytics](exercises/02-tracking-zones/) | ZoneMetric | Ready to run |
 | 3 | [Multi-camera tracking on the floor plan](exercises/03-mtmc/) | ShopperPath | Ready to run |
 | 4 | [Shelf detection and planogram compliance](exercises/04-shelf/) | ShelfObservation, Evidence | Ready to run |
-| 5 | Loss prevention verification | Incident, Evidence | Not started |
+| 5 | [Loss prevention verification](exercises/05-lp-verify/) | Incident, Evidence | Ready to run |
 | 6 | [Video search and an MCP server](exercises/06-search/) | Evidence | Ready to run |
 | 7 | DeepStream on a cloud GPU | ZoneMetric, ShopperPath | Not started |
 
