@@ -36,7 +36,7 @@ def summarize(scenario: Scenario) -> dict:
         tracks.append(
             {
                 "id": t.id,
-                "entries": int(len(frames)),
+                "entries": len(frames),
                 "first": int(frames[0]),
                 "last": int(frames[-1]),
                 "missingFrames": missing,
