@@ -1,7 +1,7 @@
 """The two lab stores exercise 6 writes, and their store layouts.
 
 lab-smartspaces holds the SmartSpaces retail scene and lab-lp the Intel loss prevention clips,
-the store names the exercise plan gives them. Exercises 3 and 5 write those stores too, with
+the same store names exercises 3 and 5 use. Those exercises write the stores with
 real floor plans; exercise 6 needs only a zone and its cameras, so it writes its own small
 layout and its days go under out/06-search/, apart from theirs.
 

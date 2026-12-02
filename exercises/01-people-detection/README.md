@@ -9,16 +9,10 @@
 - **Other libraries:** ONNX Runtime (Core ML on a Mac, CUDA on an NVIDIA GPU), OpenCV, NumPy, `onnx` for a
   one-time model rewrite, `huggingface_hub`, the Foxglove SDK for MCAP recordings, and the OISS validator.
 
-This exercise counts shoppers on a store floor from ceiling cameras, using NVIDIA's pretrained
-PeopleNet detectors. It writes the counts out as
-[OISS](https://github.com/bcyong/oiss) `ZoneMetric` records: for each zone and each one-minute
-window, the average and peak number of people. A store-analytics vendor sends a
-retailer this foot-traffic feed today. Here the feed is built from a public dataset of real store
-video and scored against that dataset's hand-labeled shopper positions.
-
-It runs on a Mac with Apple's Core ML, or on Linux with an NVIDIA GPU through CUDA. Either way the
-models run on ONNX Runtime, so no DeepStream or TensorRT is needed. [What DeepStream would do](#what-deepstream-would-do) maps
-each step to its Metropolis counterpart.
+Each [OISS](https://github.com/bcyong/oiss) `ZoneMetric` record holds one zone's average and peak
+number of people over a one-minute window, the foot-traffic feed a store-analytics vendor sends a
+retailer. The models run on ONNX Runtime, with Core ML on a Mac or CUDA on Linux with an NVIDIA GPU,
+so no DeepStream or TensorRT is needed.
 
 ## What happens
 
@@ -292,7 +286,7 @@ isn't in the tracks, and the lab's boxes on them count against its precision.
 `uv run python -m people_detection --help` lists the commands, and `<command> --help` lists every
 option.
 
-## Results so far
+## Results
 
 From runs on an Apple silicon Mac and on GTX 10-series GPUs, with the default single zone:
 
@@ -328,7 +322,7 @@ lists any testcase's tracks.
   they run it in full 32-bit precision. CUDA's scores differ a little from Core ML's (F1 0.786
   against 0.794 on 007), since each runs the network's arithmetic in its own order.
 - **Most of what's left on 007 is one camera's calibration.** `C0001025_v1` places shoppers a
-  steady 0.9 m from where the ground truth has them. The `align` command below found it.
+  steady 0.9 m from where the ground truth has them, as the `align` command below shows.
   Correcting it raises 007's F1 to 0.949, but that's the clip the correction was learned from. That
   camera places nobody on 006's floor, so the correction can't be checked there, and it stays off
   by default.

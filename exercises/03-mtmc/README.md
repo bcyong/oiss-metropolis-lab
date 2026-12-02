@@ -10,10 +10,8 @@
 - **Other libraries:** ONNX Runtime (Core ML or CUDA), OpenCV, NumPy for the geometry, fusion and HOTA,
   SciPy for Hungarian matching, `huggingface_hub`, the Foxglove SDK for MCAP recordings, and the OISS validator.
 
-Follow every shopper across several store cameras, give each one a single anonymous track on the floor
-plan, and publish the tracks as OISS `ShopperPath` records. This is the feed a multi-camera tracking
-vendor sends today, built from NVIDIA's public SmartSpaces footage and scored the way the AI City
-Challenge scores it.
+A multi-camera tracking vendor sends a retailer this feed. Here it's built from NVIDIA's public
+SmartSpaces footage.
 
 ```text
 one SmartSpaces scene (NVIDIA PhysicalAI-SmartSpaces, 2024 subset, rendered in Omniverse)
@@ -27,11 +25,11 @@ one SmartSpaces scene (NVIDIA PhysicalAI-SmartSpaces, 2024 subset, rendered in O
   -> ShopperPath per person per 15 minutes, in an OISS store day for store lab-smartspaces
 ```
 
-It stands in for NVIDIA's Multi-Camera Tracking microservice (georeferencing, clustering, global ids)
-and the multi-view tracking in the VSS blueprint, which need an NVIDIA GPU and DeepStream. Everything here runs on a Mac, or on any NVIDIA GPU through CUDA.
+NVIDIA's Multi-Camera Tracking microservice (georeferencing, clustering, global IDs) needs an NVIDIA
+GPU and DeepStream. This exercise runs on a Mac, or on any NVIDIA GPU through CUDA.
 
-The privacy line is drawn by the format, not by good intentions: embeddings never leave the process,
-because `ShopperPath` has no field for them and the schema rejects any appearance or face field. Path ids
+Embeddings never leave the process: `ShopperPath` has no field for them, and the schema rejects any
+appearance or face field. Path IDs
 come from a random salt and change every 15 minutes, as the OISS spec requires.
 
 ## What you'll learn
@@ -44,7 +42,7 @@ come from a random salt and change every 15 minutes, as the OISS spec requires.
   similarity (`mtmc/appearance.py`).
 - Cross-camera association as constrained clustering: overlap in time, distance on the floor, a walk
   speed limit across hand-offs, and appearance (`mtmc/fusion.py`).
-- HOTA on floor positions, the AI City Challenge 2024 metric, written out in numpy (`mtmc/hota.py`).
+- HOTA on floor positions, the AI City Challenge 2024 metric, written out in NumPy (`mtmc/hota.py`).
 
 ## Setup
 
@@ -107,7 +105,7 @@ Then with ReIdentificationNet on Core ML, recording to MCAP for Foxglove. On an 
 uv run python -m mtmc run scene_041 --seconds 300 --provider coreml --mcap
 ```
 
-And the whole scene once you're happy:
+The whole scene:
 
 ```sh
 uv run python -m mtmc run scene_041 --provider coreml
@@ -164,7 +162,7 @@ challenge's 2 m floor-distance similarity, but it scores every 5th frame by defa
 
 ### With a real detector
 
-The default boxes are the ground truth's, with ids removed, 5% dropped and the rest jittered, so this
+The default boxes are the ground truth's, with IDs removed, 5% dropped and the rest jittered, so this
 exercise isolates the cross-camera problem. To use a detector instead, write its boxes as JSONL, one per
 line, and pass `--detections`:
 
@@ -172,41 +170,39 @@ line, and pass `--detections`:
 {"camera": 264, "frame": 0, "box": [812, 300, 64, 170], "score": 0.91}
 ```
 
-PeopleNet from exercise 1, run over the same videos, is the natural source.
+No lab command writes this file from PeopleNet yet.
 
 ## What goes to OISS
 
 One `ShopperPath` per person per 15 minutes, at privacy class `anonymous_path`, from source
 `urn:oiss:lab-smartspaces:lab:mtmc`:
 
-- `subject` is the path id, `path-` and 8 hex characters from a salted hash, new every 15 minutes and
+- `subject` is the path ID, `path-` and 8 hex characters from a salted hash, new every 15 minutes and
   every run (`--salt` fixes it for repeatable output).
 - `points` are the fused floor positions once a second, in time order, in the floor-plan frame: origin at
   the southwest corner, x east, y north, in meters. The plan takes SmartSpaces' +x as east and +y as
   north and only moves the origin.
-- `idValidUntil` is 15 minutes after the path id was issued, which the validator's `path-id-rotation`
+- `idValidUntil` is 15 minutes after the path ID was issued, which the validator's `path-id-rotation`
   check holds every point to.
 - `confidence` is how cheaply the cluster's tracklets joined, and 0.5 for a person only one camera saw.
 - `provenance.model` names ReIdentificationNet and its version, and `provenance.synthetic` is true, as
   for every lab record.
 
 The store layout has one zone, `sales-floor`, covering the floor, since SmartSpaces doesn't publish a
-store map. Drawing real zones (aisles, front end) over the floor plan is a good next step, and it's what
-would let exercise 2's zone metrics and these paths share one store.
+store map.
 
-## Show it
+## Where to look
 
 - The recording in Foxglove with its layout: one color per person, the same in every camera view and
   on the floor, beside `reports/<scene>-floor-plan.png`.
 - The two HOTA lines: what a single camera gives, and what fusing cameras adds.
-- The paths as moving dots in the OISS demo. Copy the contents of `out/03-mtmc/reidentificationnet/oiss/`
-  into `web/public/data` of a local OISS checkout and run `npm run dev -w web`. The demo's loader hasn't
-  been tried with a store other than `demo-001` yet.
+- The paths in the [OISS Explorer](https://open-intelligent-store.netlify.app/explorer/): choose **Open a day
+  folder** and pick `out/03-mtmc/reidentificationnet/oiss/lab-smartspaces/2026-11-17/`. The records stay in your
+  browser. The OISS demo replays only its own built-in day, so a lab day doesn't open there yet.
 
-## What to say about it
+## Takeaways
 
-NVIDIA's multi-camera tracking story in one exercise: calibrated cameras put every detection on one floor
-plan, a TAO re-identification model tells people apart, and clustering under physical constraints turns
-many partial views into one track per person, scored with the challenge's own metric. What leaves the
-store is an anonymous path whose id rotates; the embeddings that made it possible stay inside, and the
-format itself won't carry them.
+- Calibrated cameras put every detection on one floor plan, a TAO re-identification model tells
+  people apart, and clustering under physical limits joins partial views into one track per person.
+- What leaves the store is an anonymous path whose ID rotates. The embeddings stay in the process,
+  and the format can't carry them.

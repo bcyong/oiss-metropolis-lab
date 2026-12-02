@@ -5,17 +5,16 @@
 - **Key technologies:** [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet) or [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2), TAO pretrained models from
   the NGC catalog, blur and count people. On build.nvidia.com, [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard) captions each
   chunk, [NVIDIA NeMo Retriever](https://docs.api.nvidia.com/nim/reference/nvidia-llama-3_2-nv-embedqa-1b-v2) (`llama-3.2-nv-embedqa-1b-v2`, NVIDIA's embedding model built on
-  Meta's Llama 3.2 1B) embeds the captions, and [NVIDIA Nemotron 3 Ultra](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/modelcard) answers through the
+  Meta's Llama 3.2 1B; build.nvidia.com now marks its hosted endpoint deprecated, and `NVIDIA_EMBED_MODEL` picks
+  another) embeds the captions, and [NVIDIA Nemotron 3 Ultra](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/modelcard) answers through the
   MCP tools. Part of the footage is [NVIDIA PhysicalAI-SmartSpaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces).
 - **Metropolis counterpart:** the Video Search and Summarization (VSS) blueprint at lab scale, mapped in the
   table below.
 - **Other libraries:** ONNX Runtime (Core ML or CUDA), OpenCV, NumPy, SQLite for the vector index, `httpx`,
   the MCP Python SDK, `huggingface_hub`, and the OISS validator.
 
-Ask plain-English questions about hours of store video and get answers that cite OISS records
-and clips, the way Ask the store in the OISS demo does for records. This is NVIDIA's Video Search
-and Summarization (VSS) blueprint at lab scale, on a Mac with NVIDIA's hosted models, and it puts
-the search behind an MCP server so any agent can use it.
+It answers the way Ask the store does in the OISS demo, but over video. It runs on a Mac or an
+NVIDIA GPU, with NVIDIA's hosted models for captions, embeddings and answers.
 
 ```text
 store video (NVIDIA PhysicalAI-SmartSpaces retail scene; Intel Video Summarization for Retail clips)
@@ -26,7 +25,7 @@ store video (NVIDIA PhysicalAI-SmartSpaces retail scene; Intel Video Summarizati
   -> an embedding per caption (NVIDIA NeMo Retriever, hosted) in SQLite
   -> each chunk written as an OISS Evidence record (restricted, 90-day retention)
   -> MCP tools: describe_index, search_video, records_at
-  -> NVIDIA Nemotron 3 Ultra answers through those tools, citing Evidence and record ids
+  -> NVIDIA Nemotron 3 Ultra answers through those tools, citing Evidence and record IDs
 ```
 
 | VSS piece | Here |
@@ -62,19 +61,19 @@ store video (NVIDIA PhysicalAI-SmartSpaces retail scene; Intel Video Summarizati
   credit to Intel. The card asks that the data not be used to detect theft directly; this
   exercise only searches and summarizes.
 
-RetailAction's take and put labels would make a stronger "put back" test, but its license file is
-still unread, so it is left out for now.
+This exercise doesn't use RetailAction. Its take and put labels, which exercise 5 uses, would make a
+stronger "put back" test.
 
 Neither dataset has wall-clock times, so the lab puts both on its lab day, 2026-11-17, from
 9:00 AM Pacific. SmartSpaces goes in store `lab-smartspaces` and the Intel clips in `lab-lp`, under
 `out/06-search/` so they don't overwrite exercise 3's and 5's days for the same stores.
 
-## Setup on your Mac
+## Setup
 
 The detector comes from the lab's shared `lab.detectors`, the same code exercise 1 uses; this
-exercise imports nothing from another exercise's folder. Use PeopleNet Transformer v2 on Core ML,
-the setting exercise 1 found most accurate. Its download needs a one-time rewrite into standard
-ONNX operators before Core ML can run it. From the repo root:
+exercise imports nothing from another exercise's folder. Use PeopleNet Transformer v2, the model
+exercise 1 found most accurate, on Core ML or CUDA. Its download needs a one-time rewrite into standard
+ONNX operators before ONNX Runtime can run it. From the repo root:
 
 ```sh
 uv sync
@@ -91,7 +90,7 @@ retail space, so pick another of those if 072 looks wrong. `inspect-intel` print
 file's shape and a few descriptions; the loader reads the common shapes, and it says so if it
 can't match a clip.
 
-The captions, embeddings and answers use NVIDIA's hosted API with the same key as the OISS site.
+The captions, embeddings and answers use NVIDIA's hosted API with your NVIDIA API key.
 The free endpoints are rate limited, and nothing here uses a paid service.
 
 ```sh
@@ -137,7 +136,7 @@ uv run python -m video_search ask "Show clips where someone put an item back" --
 Every command takes the same `--model` as the index it reads, since that picks the folder.
 
 The last one should find nothing, since a department manager isn't in the clips' `accessRoles`.
-Each answer ends with the tool calls it made, and a warning if it cites an id no tool returned.
+Each answer ends with the tool calls it made, and a warning if it cites an ID no tool returned.
 
 Everything goes under `out/06-search/<model>/`, laid out as in exercises 1 to 3, where `<model>` is
 the detector that blurred and counted people: `peoplenet-transformer`, `peoplenet`, or `no-detector`
@@ -196,18 +195,19 @@ The role is fixed when the server starts, as it would be by whoever runs the age
   so the two scores can be compared.
 - `--seconds 30`: shorter chunks find moments more precisely and cost twice the captions.
 - `--keyframes 8`: more frames per caption. It's slower, and some hosted models cap images per request.
-- `NVIDIA_VISION_MODEL=nvidia/cosmos-reason2-8b`: VSS's own captioner, if NVIDIA serves it to your
-  key (it has switched the hosted Cosmos API off for the OISS site's key).
+- `NVIDIA_VISION_MODEL=nvidia/cosmos-reason2-8b`: a Cosmos Reason model, the kind VSS captions with,
+  when available. Not every key can call NVIDIA's hosted Cosmos API, and build.nvidia.com's
+  page for this model now shows Cosmos 3 Nano Reasoner, deprecated from December 13, 2026.
 - `--embedder hashing --captioner none`: no network at all. Search then matches only shared words,
   and without captions only people counts and times. Compare the score.
 
-## Notes for the interview
+## Takeaways
 
 - The search path is the one VSS ships: chunk, caption with a VLM, keep CV metadata beside it,
   embed, retrieve, and let an LLM answer with citations. Here each step is a page of Python.
-- The answer cites OISS Evidence ids, so the clip an agent shows is the same evidence record a
+- The answer cites OISS Evidence IDs, so the clip an agent shows is the same evidence record a
   retailer's other systems see, with the same retention and the same access roles.
 - OISS 0.3 has no record made for a caption, so captions stay in the lab index. The nearest is 0.3's
   Annotation, a note of up to 500 characters on a record, which could carry a short caption on its
   clip's Evidence. A caption or summary record would let a VSS deployment publish them as they are.
-- OISS's own MCP server is still deferred, so this is the first MCP server over OISS data.
+- OISS has no MCP server of its own yet. This one serves OISS Evidence and records over MCP.

@@ -1,7 +1,7 @@
 """Read clips, blur people's faces, and write the redacted clip that becomes OISS Evidence.
 
 Every frame goes through a detector (PeopleNet in practice) before it is stored or sent to
-the VLM, so no unblurred face leaves the Mac. Two modes:
+the VLM, so no unblurred face leaves the machine. Two modes:
 
   faces   (default) blur each face box, and the head of every person box too, since a face
           detector misses faces turned away or small. Hands, items and bags stay sharp, which
