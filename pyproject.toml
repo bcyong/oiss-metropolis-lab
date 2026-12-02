@@ -28,8 +28,8 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 # The shared framework, plus one package per exercise folder.
-where = [".", "exercises/01-people-detection"]
-include = ["lab*", "people_detection*"]
+where = [".", "exercises/01-people-detection", "exercises/02-tracking-zones"]
+include = ["lab*", "people_detection*", "tracking_zones*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "exercises"]
