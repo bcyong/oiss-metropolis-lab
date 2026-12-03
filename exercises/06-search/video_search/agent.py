@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass, field
@@ -19,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from mcp import Client, StdioServerParameters
+from mcp.client.stdio import get_default_environment
 
 from . import nvidia
 
@@ -60,8 +62,15 @@ def _text_of(result) -> str:
     return "\n".join(getattr(c, "text", "") for c in result.content)
 
 
+def server_params(index: Path, role: str) -> StdioServerParameters:
+    """The MCP server as a subprocess. The SDK passes it only a few safe variables such as HOME and
+    PATH, so the NVIDIA_ settings its search tool embeds questions with are passed on as well."""
+    env = get_default_environment() | {k: v for k, v in os.environ.items() if k.startswith("NVIDIA_")}
+    return StdioServerParameters(command=sys.executable, args=["-m", "video_search", "--index", str(index), "serve", "--role", role], env=env)
+
+
 async def _ask(question: str, index: Path, role: str, model: str, rounds: int) -> Answer:
-    params = StdioServerParameters(command=sys.executable, args=["-m", "video_search", "--index", str(index), "serve", "--role", role])
+    params = server_params(index, role)
     seen: set[str] = set()
     calls: list[dict[str, Any]] = []
     async with Client(params) as client:
@@ -97,4 +106,5 @@ async def _ask(question: str, index: Path, role: str, model: str, rounds: int) -
 
 
 def ask(question: str, index: Path, role: str = "store_manager", model: str = nvidia.ANSWER_MODEL, rounds: int = 6) -> Answer:
+    nvidia.api_key()  # before the server starts, so a missing key is one plain error
     return asyncio.run(_ask(question, Path(index), role, model, rounds))

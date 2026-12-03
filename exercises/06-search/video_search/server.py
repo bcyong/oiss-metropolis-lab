@@ -19,8 +19,10 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from . import nvidia
 from .index import Index
 
 INSTRUCTIONS = """Searches a store's camera video and reads its OISS records.
@@ -48,7 +50,10 @@ def build_server(index_path: Path | str, role: str) -> MCPServer:
         limit: Annotated[int, Field(description="How many chunks to return, 1 to 50")] = 5,
     ) -> dict[str, Any]:
         """Find video chunks (Evidence) by what happens in them. Each hit has its evidenceId, store, camera, start and end, a caption, and the peak and mean people count."""
-        return index.search(question, role, start=start, end=end, store=store, camera=camera, order=order, limit=limit)
+        try:
+            return index.search(question, role, start=start, end=end, store=store, camera=camera, order=order, limit=limit)
+        except nvidia.MissingKey as e:
+            raise ToolError(str(e)) from None  # a ToolError's message reaches the model; other errors' don't
 
     @server.tool()
     def records_at(

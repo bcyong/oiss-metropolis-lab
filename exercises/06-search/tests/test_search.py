@@ -295,6 +295,40 @@ def test_agent_calls_tools_over_stdio_and_checks_citations(built, monkeypatch):
     assert "<think>" not in answer.text
 
 
+def test_a_missing_key_reaches_the_model_as_a_tool_error(built, monkeypatch, tmp_path):
+    """Without NVIDIA_API_KEY the search tool fails and says why, rather than leaving the agent waiting."""
+    import shutil
+
+    from mcp import Client
+
+    from video_search.server import build_server
+
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    path = tmp_path / "index.sqlite"
+    shutil.copy(built["index"].path, path)
+    copy = Index(path)
+    copy.db.execute("UPDATE meta SET value = 'nvidia/some-embedder' WHERE key = 'embedder'")
+    copy.db.commit()
+
+    async def run():
+        async with Client(build_server(path, "store_manager")) as client:
+            return await asyncio.wait_for(client.call_tool("search_video", {"question": "an item put back"}), 20)
+
+    result = asyncio.run(run())
+    assert result.is_error and "NVIDIA_API_KEY" in result.content[0].text
+
+
+def test_the_mcp_server_gets_the_nvidia_settings_it_embeds_with(monkeypatch, tmp_path):
+    from video_search import agent
+
+    monkeypatch.setenv("NVIDIA_API_KEY", "nvapi-test")
+    monkeypatch.setenv("NVIDIA_EMBED_MODEL", "nvidia/some-embedder")
+    monkeypatch.setenv("UNRELATED_SECRET", "x")
+    env = agent.server_params(tmp_path / "index.sqlite", "store_manager").env
+    assert env["NVIDIA_API_KEY"] == "nvapi-test" and env["NVIDIA_EMBED_MODEL"] == "nvidia/some-embedder"
+    assert "PATH" in env and "UNRELATED_SECRET" not in env
+
+
 def test_peoplenet_wraps_the_shared_detector(monkeypatch):
     """The CLI's --model picks a lab.detectors spec; person and face boxes are kept, bags dropped,
     and boxes at the frame edge are kept too, since each one is someone to blur."""
