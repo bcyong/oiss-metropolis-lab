@@ -23,7 +23,7 @@ RetailAction take labels        -> shelf sweep: 3+ takes at one spot (incidentTy
                                    plus single-take clips mixed in as false alarms
    -> NVIDIA PeopleNet face and person boxes -> faces blurred in every frame
    -> up to 48 evenly spaced blurred frames, four to an image in numbered 2x2 grids
-   -> NVIDIA Nemotron 3 Nano Omni (or Cosmos) on build.nvidia.com
+   -> NVIDIA Nemotron 3 Nano Omni on build.nvidia.com, or a model on your own server
    -> yes: Evidence (blurred clip, 90-day retention, asset protection and store manager)
            + Incident (status open, the VLM's confidence, a one-line summary of what happened to the item)
    -> no:  review-log.jsonl only, outside OISS
@@ -117,15 +117,28 @@ The VLM step calls build.nvidia.com's free, rate-limited endpoint with your NVID
 export NVIDIA_API_KEY=nvapi-...
 ```
 
-The default model is NVIDIA Nemotron 3 Nano Omni, as in the OISS demo's second look. To try Cosmos
-when available:
+The default model is NVIDIA Nemotron 3 Nano Omni, as in the OISS demo's second look.
+`NVIDIA_VISION_MODEL` picks another model that build.nvidia.com serves, such as Cosmos Reason 2:
 
 ```sh
-export NVIDIA_VISION_MODEL=nvidia/cosmos3-nano-reasoner
+export NVIDIA_VISION_MODEL=nvidia/cosmos-reason2-8b
 ```
 
-Not every key can call NVIDIA's hosted Cosmos API, and build.nvidia.com lists Cosmos 3 Nano
-Reasoner's endpoint as deprecated from December 13, 2026.
+### A model on your own server
+
+Any server with an OpenAI-compatible chat API works in place of build.nvidia.com: llama.cpp,
+vLLM, an NVIDIA NIM container, or Ollama, on this machine or another. Give its base URL and the
+model name the server uses:
+
+```sh
+export VLM_BASE_URL=http://localhost:8080/v1
+export NVIDIA_VISION_MODEL=cosmos3-nano
+export VLM_API_KEY=...        # only if the server asks for one
+```
+
+`--vlm-url` and `--vlm-model` do the same for one run. Your `NVIDIA_API_KEY` is never sent to
+another server. Each server's answers are cached apart, and the report names the server. A model
+whose name contains "cosmos" is given room to think before it answers.
 
 ## Run it
 

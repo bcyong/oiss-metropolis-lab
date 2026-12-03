@@ -63,4 +63,35 @@ def test_live_calls_go_through_lab_net(monkeypatch):
 
     monkeypatch.setattr(vlm, "urlopen", fake_urlopen)
     out = vlm.http_transport({"model": "m", "messages": []}, "nvapi-test")
-    assert seen["url"] == vlm.URL and out["choices"][0]["message"]["content"] == "{}"
+    assert seen["url"] == "https://integrate.api.nvidia.com/v1/chat/completions" and out["choices"][0]["message"]["content"] == "{}"
+
+
+def test_another_server_gets_its_own_key_never_the_nvidia_one(monkeypatch, tmp_path):
+    import io
+    import json as _json
+
+    sent = []
+
+    def fake_urlopen(req, timeout=60):
+        sent.append((req.full_url, req.get_header("Authorization")))
+        return io.BytesIO(_json.dumps({"choices": [{"message": {"content": '{"verdict": "no"}'}}]}).encode())
+
+    monkeypatch.setattr(vlm, "urlopen", fake_urlopen)
+    monkeypatch.setenv("NVIDIA_API_KEY", "nvapi-secret")
+    monkeypatch.delenv("VLM_API_KEY", raising=False)
+    monkeypatch.delenv("VLM_BASE_URL", raising=False)
+    frame = np.zeros((40, 40, 3), np.uint8)
+
+    local = vlm.Checker(tmp_path, "cosmos3-nano", base_url="http://gpu-box:8080/v1/")
+    assert local.server == "http://gpu-box:8080/v1"
+    local.ask("q", [frame])
+    assert sent[-1] == ("http://gpu-box:8080/v1/chat/completions", None)
+
+    monkeypatch.setenv("VLM_API_KEY", "server-key")
+    vlm.Checker(tmp_path / "2", "cosmos3-nano", base_url="https://vlm.example.com/v1").ask("q", [frame])
+    assert sent[-1] == ("https://vlm.example.com/v1/chat/completions", "Bearer server-key")
+
+    hosted = vlm.Checker(tmp_path / "3")
+    assert hosted.server == "build.nvidia.com"
+    hosted.ask("q", [frame])
+    assert sent[-1][1] == "Bearer nvapi-secret"
