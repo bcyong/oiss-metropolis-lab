@@ -1,6 +1,6 @@
 """Turn captions and questions into vectors.
 
-NvidiaEmbedder calls NVIDIA's hosted NeMo Retriever embedding model, which embeds a stored
+NvidiaEmbedder calls NVIDIA's hosted embedding model, Nemotron 3.5 Embed 1B, which embeds a stored
 caption and a question differently (input_type passage or query), as retrieval models do.
 HashingEmbedder needs no network or model: it hashes words and word pairs into a fixed-size
 vector. It is what CI uses, and it works offline, but it only matches shared words.
@@ -67,7 +67,7 @@ class NvidiaEmbedder:
     def embed(self, texts: list[str], kind: str = "passage") -> np.ndarray:
         rows: list[list[float]] = []
         for i in range(0, len(texts), self.batch):
-            part = [t or " " for t in texts[i : i + self.batch]]
+            part = texts[i : i + self.batch]
             reply = nvidia.post(
                 "/embeddings",
                 {"model": self.name, "input": part, "input_type": kind, "encoding_format": "float", "truncate": "END"},

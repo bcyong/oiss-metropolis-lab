@@ -4,8 +4,7 @@
   clips, and serve that search to any agent over MCP.
 - **Key technologies:** [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet) or [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2), TAO pretrained models from
   the NGC catalog, blur and count people. On build.nvidia.com, [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard) captions each
-  chunk, [NVIDIA NeMo Retriever](https://docs.api.nvidia.com/nim/reference/nvidia-llama-3_2-nv-embedqa-1b-v2) (`llama-3.2-nv-embedqa-1b-v2`, NVIDIA's embedding model built on
-  Meta's Llama 3.2 1B; build.nvidia.com now marks its hosted endpoint deprecated, and `NVIDIA_EMBED_MODEL` picks
+  chunk, [NVIDIA Nemotron 3.5 Embed 1B](https://build.nvidia.com/nvidia/nemotron-3_5-embed-1b/modelcard) (`NVIDIA_EMBED_MODEL` picks
   another) embeds the captions, and [NVIDIA Nemotron 3 Ultra](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/modelcard) answers through the
   MCP tools. Part of the footage is [NVIDIA PhysicalAI-SmartSpaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces).
 - **Metropolis counterpart:** the Video Search and Summarization (VSS) blueprint at lab scale, mapped in the
@@ -22,7 +21,7 @@ store video (NVIDIA PhysicalAI-SmartSpaces retail scene; Intel Video Summarizati
   -> every person blurred with NVIDIA PeopleNet Transformer v2 where the people are real (the Intel clips)
   -> people counted per chunk with the same detector: peak and mean (the CV metadata)
   -> a caption per chunk from a hosted NVIDIA VLM, about store conditions, never appearance
-  -> an embedding per caption (NVIDIA NeMo Retriever, hosted) in SQLite
+  -> an embedding per caption (NVIDIA Nemotron 3.5 Embed 1B, hosted) in SQLite
   -> each chunk written as an OISS Evidence record (restricted, 90-day retention)
   -> MCP tools: describe_index, search_video, records_at
   -> NVIDIA Nemotron 3 Ultra answers through those tools, citing Evidence and record IDs
@@ -33,7 +32,7 @@ store video (NVIDIA PhysicalAI-SmartSpaces retail scene; Intel Video Summarizati
 | Stream chunking | `video_search/chunks.py`, fixed 60 s chunks |
 | CV metadata (DeepStream with a detector) | PeopleNet Transformer v2 person counts per chunk, from the lab's shared `lab.detectors` |
 | Dense captioning (VLM) | `video_search/caption.py`, Nemotron 3 Nano Omni on build.nvidia.com |
-| Embeddings and vector store (NeMo Retriever, Milvus) | `video_search/embed.py` and `video_search/index.py`, NV-EmbedQA and SQLite |
+| Embeddings and vector store (NeMo Retriever, Milvus) | `video_search/embed.py` and `video_search/index.py`, Nemotron 3.5 Embed 1B and SQLite |
 | Search and Q&A agent | `video_search/server.py` (MCP) and `video_search/agent.py` (Nemotron) |
 
 ## What you'll learn

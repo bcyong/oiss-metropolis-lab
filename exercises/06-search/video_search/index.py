@@ -98,8 +98,12 @@ class Index:
     def set_embedder(self, embedder: Embedder) -> None:
         """Every vector in one index comes from one embedder; mixing them would make scores meaningless."""
         current = self.meta("embedder")
-        if current and current != embedder.name:
-            raise ValueError(f"{self.path} was built with {current}; rebuild it to use {embedder.name}")
+        has_vectors = self.db.execute("SELECT 1 FROM chunks WHERE embedding IS NOT NULL LIMIT 1").fetchone()
+        if current and current != embedder.name and has_vectors:
+            raise ValueError(
+                f"{self.path} holds vectors from {current}. To use {embedder.name}, delete the file "
+                "and index every source into it again."
+            )
         self.db.execute("INSERT OR REPLACE INTO meta VALUES ('embedder', ?)", (embedder.name,))
         self.db.commit()
         self._embedder = embedder
@@ -119,16 +123,18 @@ class Index:
         self.db.commit()
 
     def add_chunks(self, rows: list[ChunkRow]) -> None:
-        texts = [r.caption or "" for r in rows]
-        vectors = self.embedder.embed(texts, "passage") if rows else []
-        for r, v in zip(rows, vectors):
+        # A chunk without a caption gets no vector, so only captions are embedded.
+        captioned = [r for r in rows if r.caption]
+        vectors = iter(self.embedder.embed([r.caption for r in captioned], "passage") if captioned else [])
+        for r in rows:
+            v = next(vectors) if r.caption else None
             self.db.execute(
                 "INSERT OR REPLACE INTO chunks VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     r.evidence_id, r.store, r.camera, r.zone, r.start, r.end, ts(r.start), ts(r.end),
                     r.clip, r.sha256, r.redaction, json.dumps(r.access_roles), r.caption, r.captioner,
                     r.dropped_sentences, r.people_peak, r.people_mean, r.source, r.source_ref, r.description,
-                    np.asarray(v, np.float32).tobytes() if r.caption else None,
+                    None if v is None else np.asarray(v, np.float32).tobytes(),
                 ),
             )
         self.db.commit()
