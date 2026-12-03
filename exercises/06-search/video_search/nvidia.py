@@ -20,7 +20,8 @@ BASE_URL = os.environ.get("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v
 # (NVIDIA has switched the hosted Cosmos Reason API off), Nemotron 3 Ultra for Ask the store.
 VISION_MODEL = os.environ.get("NVIDIA_VISION_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
 ANSWER_MODEL = os.environ.get("NVIDIA_ANSWER_MODEL", "nvidia/nemotron-3-ultra-550b-a55b")
-EMBED_MODEL = os.environ.get("NVIDIA_EMBED_MODEL", "nvidia/llama-3.2-nv-embedqa-1b-v2")
+# llama-3.2-nv-embedqa-1b-v2 reached its end of life on 2026-05-18; this is its 1B successor.
+EMBED_MODEL = os.environ.get("NVIDIA_EMBED_MODEL", "nvidia/nemotron-3.5-embed-1b")
 
 
 def api_key() -> str:

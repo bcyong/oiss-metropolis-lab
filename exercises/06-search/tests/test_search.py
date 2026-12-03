@@ -144,6 +144,32 @@ def built(tmp_path_factory):
     return {"out": out, "index": index, "folders": folders, "captioner": captioner}
 
 
+def test_an_index_keeps_one_embedder_once_it_holds_vectors(built, tmp_path):
+    # A run that failed before storing any vector leaves the index free to take another embedder.
+    empty = Index(tmp_path / "index.sqlite")
+    empty.set_embedder(HashingEmbedder(512))
+    empty.set_embedder(HashingEmbedder(256))
+    assert empty.meta("embedder") == "hashing-256"
+    with pytest.raises(ValueError, match="delete the file and index every source into it again"):
+        built["index"].set_embedder(HashingEmbedder(256))
+
+
+def test_a_chunk_without_a_caption_is_never_sent_to_the_embedder(tmp_path):
+    class RejectsBlank(HashingEmbedder):
+        def embed(self, texts, kind="passage"):
+            assert all(t.strip() for t in texts), "blank text sent to the embedder"
+            return super().embed(texts, kind)
+
+    clips = intel_test_clips(make_intel(tmp_path / "intel"))
+    silent = FixedCaptioner({clips[0].ref: ""})
+    index = Index(tmp_path / "index.sqlite")
+    index.set_embedder(RejectsBlank())
+    build(clips, tmp_path / "out", index, BlobDetector(), silent, seconds=2, keyframes=2, h264=False, log=lambda s: None)
+    rows = index.db.execute("SELECT caption, embedding FROM chunks").fetchall()
+    assert any(r["caption"] == "" and r["embedding"] is None for r in rows)
+    assert any(r["caption"] and r["embedding"] for r in rows)
+
+
 def test_build_writes_valid_evidence_days(built):
     folders = built["folders"]
     assert sorted(folders) == ["lab-lp", "lab-smartspaces"]
