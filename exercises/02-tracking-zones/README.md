@@ -1,15 +1,19 @@
 # Exercise 2: Tracking, zones and queue analytics
 
-Exercise 1 counts how many people are on the floor. This exercise follows each shopper as they move,
-which gives the numbers a store manager acts on: how many shoppers came in, how long they stayed in
-each zone, how long the checkout line is and how long people wait in it. It writes them as
-[OISS](https://github.com/bcyong/oiss) `ZoneMetric` records, the same records the OISS demo's
-people-counting feed (Vendor C) sends. Here they're built from a public dataset of real store video
-and scored against that dataset's hand-labeled shopper tracks.
+- **Goal:** follow each shopper across the store floor and turn the tracks into the numbers a store manager
+  acts on (traffic, dwell time by zone, checkout queue length and wait), published as OISS `ZoneMetric` records.
+- **Key technologies:** [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2) and [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), TAO pretrained person
+  detectors from the NGC catalog, shared with exercise 1.
+- **Metropolis counterpart:** DeepStream's `nvtracker`, `nvdsanalytics` and `nvmsgbroker`, and the Occupancy
+  Analytics reference workflow, mapped in [What DeepStream would do](#what-deepstream-would-do).
+- **Other libraries:** ONNX Runtime (Core ML or CUDA), OpenCV, NumPy for ByteTrack, the Kalman filter and the
+  Hungarian matcher, the Foxglove SDK for MCAP recordings, an MQTT publisher built on the standard library,
+  and the OISS validator.
 
-It runs on a Mac or on an NVIDIA GPU, on the same detectors and cameras as exercise 1, with the tracker and the analytics
-in plain NumPy. [What DeepStream would do](#what-deepstream-would-do) maps each step to its Metropolis
-counterpart.
+The [OISS](https://github.com/bcyong/oiss) `ZoneMetric` records are the same ones the OISS demo's
+people-counting feed (Vendor C) sends, here built from a public dataset of real store video and scored
+against its hand-labeled shopper tracks. It runs on a Mac or an NVIDIA GPU, on exercise 1's detectors
+and cameras, with the tracker and the analytics in NumPy.
 
 ## What happens
 
@@ -388,20 +392,17 @@ exercise 1's folder:
 
 ## Not checked yet
 
-The code was built and tested without the dataset or the models, on the made-up two-camera store and
-on hand-made tracks. These need a first run on the Mac:
+The tests use a made-up two-camera store and hand-made tracks, not the dataset or the models. These
+haven't been checked on real footage:
 
 - **The zones.** They depend on the site, which only `plan` shows. The starter file's positions are
   placeholders.
-- **A checkout line.** Perceive's sites are stores and showrooms, and whether any has a checkout or
-  service counter in view isn't known yet. Draw a checkout line wherever people stand and wait. If
-  none fits, the queue numbers belong on exercise 3's retail scene: the analytics take any set of
-  floor tracks, so they run there once exercise 3 reads it.
+- **A checkout line.** Perceive's sites are stores and showrooms, and it isn't known whether any has
+  a checkout or service counter in view. Draw a checkout line wherever people stand and wait.
 - **Tracker settings on real footage.** The defaults (1 m gate, 2 s coasting, 3 sightings to confirm,
   0.5 and 0.1 score thresholds) are ByteTrack's, moved to the floor. Ceiling views and merged cameras
   may want others.
-- **The Foxglove layout.** It follows exercise 1's layout file format, adds a 3D panel, and hasn't
-  been opened in Foxglove yet.
+- **The Foxglove layout.** It follows exercise 1's layout file format and adds a 3D panel.
 - **Ground-truth timing:** the true tracks are read as starting at the first video frame.
 - **Gaps.** A gap of up to 1 second (15 frames) in a track is filled with a straight line, on both the
   lab's and the true tracks. A shopper seen again after a longer gap in the same zone isn't counted as

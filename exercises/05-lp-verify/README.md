@@ -1,10 +1,18 @@
 # Exercise 5: Loss prevention verification
 
-Turn suspicious moments in store video into OISS `Incident` records a person can review, without
-flooding asset protection with false alarms. Cheap rules flag candidates, a vision language model
-(VLM) hosted by NVIDIA checks each one, and only the ones it backs become Incidents, each with a
-face-blurred clip as `Evidence`. This is the shape of the alerts flow in NVIDIA's Video Search and
-Summarization (VSS) blueprint, where computer vision triggers a VLM check in real time.
+- **Goal:** turn suspicious moments in store video into OISS `Incident` records a person can review, each
+  with a face-blurred clip as `Evidence`, while keeping false alarms away from asset protection.
+- **Key technologies:** [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), a TAO pretrained model from the NGC catalog, finds the faces to
+  blur. [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard) on build.nvidia.com verifies each alert, or an
+  [NVIDIA Cosmos Reason](https://docs.nvidia.com/cosmos/latest/reason2/) model when available.
+- **Metropolis counterpart:** the alerts flow in the Video Search and Summarization (VSS) blueprint, where
+  computer vision triggers a VLM check.
+- **Other libraries:** ONNX Runtime (Core ML or CUDA), OpenCV for blurring and clips, NumPy for pose
+  features, the standard library's HTTP client for NVIDIA's OpenAI-compatible API, the Foxglove SDK for MCAP
+  recordings, and the OISS validator.
+
+Cheap rules flag candidates, a vision language model (VLM) hosted by NVIDIA checks each one, and
+only the ones it backs become Incidents.
 
 ```text
 PoseLift poses (no pixels)      -> reach-then-conceal rule -> precision and recall vs per-frame labels
@@ -48,9 +56,9 @@ which git ignores, as in every exercise.
 
 ## Setup
 
-After the setup in the main README. Every command below runs from the repo root.
- Install ffmpeg so the blurred clips are
-written as H.264 that a browser plays (`brew install ffmpeg`); without it they're MP4V.
+Start from the setup in the main README. Every command below runs from the repo root. Install
+ffmpeg so the blurred clips are written as H.264, which a browser plays (`brew install ffmpeg` on a
+Mac); without it they're MP4V.
 
 ### PeopleNet
 
@@ -95,23 +103,26 @@ Check what was found:
 uv run python -m lp_verify inspect
 ```
 
-It prints PeopleNet's tensors and the ONNX Runtime providers on your Mac, the clip counts, how each
+It prints PeopleNet's tensors and the ONNX Runtime providers on your machine, the clip counts, how each
 Intel description was read (concealment or not), and how many RetailAction clips are shelf sweeps.
 
 ### Your NVIDIA API key
 
-The VLM step calls build.nvidia.com's free, rate-limited endpoint. The key the OISS site uses works:
+The VLM step calls build.nvidia.com's free, rate-limited endpoint with your NVIDIA API key:
 
 ```sh
 export NVIDIA_API_KEY=nvapi-...
 ```
 
 The default model is NVIDIA Nemotron 3 Nano Omni, as in the OISS demo's second look. To try Cosmos
-when NVIDIA serves it to your key:
+when available:
 
 ```sh
 export NVIDIA_VISION_MODEL=nvidia/cosmos3-nano-reasoner
 ```
+
+Not every key can call NVIDIA's hosted Cosmos API, and build.nvidia.com lists Cosmos 3 Nano
+Reasoner's endpoint as deprecated from December 13, 2026.
 
 ## Run it
 
@@ -177,7 +188,7 @@ out/05-lp-verify/nemotron-3-nano-omni-30b-a3b-reasoning/
 `poselift` writes the trigger's own score to `out/05-lp-verify/poselift/reports/`:
 `poselift-report.md` and `poselift-alerts.tsv`.
 
-## Talking points
+## Takeaways
 
 - The trigger is cheap and runs on every camera; the VLM runs only on what the trigger flags. That
   is the cost model of VSS alerts: a GPU-hungry model on a small fraction of the video.
@@ -185,5 +196,5 @@ out/05-lp-verify/nemotron-3-nano-omni-30b-a3b-reasoning/
   are the business case: how many reviews a store saves for each real incident it still catches.
 - Only a person moves an Incident past `open`. A store's finding goes in a review Task whose
   `basedOn` names the Incident, as the OISS spec says, and the demo's loss prevention agent does that.
-- The push-out rule from the plan, a path that leaves through the entrance without passing a
-  checkout, needs exercise 3's ShopperPaths and comes with it.
+- There's no push-out rule (a shopper path that leaves through the entrance without passing a
+  checkout). It would need exercise 3's ShopperPath records.

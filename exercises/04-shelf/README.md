@@ -1,10 +1,17 @@
 # Exercise 4: Shelf detection and planogram compliance
 
-Check published shelf photos against a planogram, the way a store's fixed shelf cameras do,
-and publish what they find as OISS `ShelfObservation` records: on-shelf availability (in
-stock, low stock, out of stock), the fill level of each facing, and misplaced items, with an
-`Evidence` record behind every exception. The detection runs on your own machine, a Mac or an
-NVIDIA GPU, with Grounding DINO, the open model behind NVIDIA's NV Grounding DINO.
+- **Goal:** check shelf photos against a planogram the way fixed shelf cameras do, and publish on-shelf
+  availability, fill level and misplaced items as OISS `ShelfObservation` records, with `Evidence` behind
+  every exception.
+- **Key technologies:** [NVIDIA Retail Object Recognition](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/retail_object_recognition), a TAO pretrained model from the NGC catalog,
+  matches each product to its planogram item when run with `--embedder retail-recognition`. The default
+  is a color signature that needs no model. NVIDIA's hosted [NV-Grounding-DINO](https://build.nvidia.com/nvidia/nv-grounding-dino/modelcard), its commercially
+  licensed Grounding DINO, is deprecated, so detection runs the open Grounding DINO release.
+- **Metropolis counterpart:** the Few-Shot Product Recognition workflow: detect, embed, match to reference
+  images.
+- **Other libraries:** Grounding DINO (IDEA Research) as Hugging Face's ONNX export, with `tokenizers` for
+  its prompt; ONNX Runtime (Core ML or CUDA) for both models, though Grounding DINO runs on the CPU on a
+  Mac; OpenCV, NumPy, the Foxglove SDK for MCAP recordings, and the OISS validator.
 
 ```text
 shelf photo (Supermarket Shelves, one gondola section per photo)
@@ -20,9 +27,8 @@ shelf photo (Supermarket Shelves, one gondola section per photo)
      for every low, empty or misplaced read, in an OISS store day for store lab-shelves
 ```
 
-In Metropolis terms this is the Few-Shot Product Recognition workflow: detect, embed, match to
-reference images. It stands in for the OISS demo's in-house shelf cameras, which the demo
-already describes as running on Metropolis.
+In the OISS demo, this is the store's own fixed shelf cameras, which the demo describes as built
+on Metropolis.
 
 ## What you'll learn
 
@@ -104,7 +110,7 @@ about 720 MB) to `models/grounding-dino-tiny/`.
   GTX 1060. Step 2's five photos, two looks each, take about 11 minutes on a Mac and 2 minutes on a
   GTX 1070 at the default 4 tiles.
 
-NVIDIA's own versions don't run here: the hosted NV Grounding DINO and Retail Object
+NVIDIA's own versions don't run here: the hosted NV-Grounding-DINO and Retail Object
 Detection endpoints on build.nvidia.com are deprecated, and the TAO Grounding DINO model runs
 only in TAO Toolkit or TensorRT.
 
@@ -127,7 +133,7 @@ used as the embedding. The model is under NVIDIA's model EULA; read it on the NG
 check but not to say how good the detector is. SKU-110K's test split is 2,936 crowded shelf
 photos with every product boxed; the `gaps` command (step 5) runs Grounding DINO over 100 of
 them and scores how often it finds the empty shelf space the dataset's boxes show. It's for
-academic and non-commercial use only, so its photos stay off the OISS site.
+academic and non-commercial use only, so keep its photos off any public page.
 
 The archive is 13.6 GB and the script keeps about 3 GB (the test photos and the labels). The
 script can stream it, but a long download can time out partway; downloading it first with
@@ -179,7 +185,7 @@ The archive can go once the script says `done`.
    ```
 
 Each run writes to `out/04-shelf/<detector>/` (`--out` picks another folder), laid out
-like exercises 1-3:
+like exercises 1 to 3:
 
 - `oiss/`: the OISS output, OISS 0.3. `index.json` lists the days, and
   `lab-shelves/2026-11-17/` is the store day: `store-layout.json` (the planogram as OISS
@@ -213,16 +219,12 @@ Open `out/04-shelf/grounding-dino/mcap/shelves.mcap`, then import
 status color) drawn over it, and the ShelfObservation records from
 `/oiss/shelf_observations` on the right.
 
-## In the OISS demo
+## In the OISS Explorer
 
-Copy the day into a local OISS checkout to see the facings colored on the floor plan:
-
-```sh
-cp -R out/04-shelf/grounding-dino/oiss/lab-shelves <oiss>/web/public/data/
-```
-
-The demo's loader hasn't been tried on a store other than demo-001 yet, so treat this as an
-experiment.
+Open the [OISS Explorer](https://open-intelligent-store.netlify.app/explorer/), choose **Open a day
+folder** and pick `out/04-shelf/grounding-dino/oiss/lab-shelves/`, which holds the store day and the
+evidence crops. The records stay in your browser. The OISS demo replays only its own built-in day,
+so a lab day doesn't open there yet.
 
 ## Results
 
@@ -246,9 +248,9 @@ agreed on 0.82.
 - **ONNX and PyTorch agree.** On the same tiles, the ONNX export finds every box the PyTorch model
   finds (mean IoU 0.95 to 0.99), plus a few more just above the threshold.
 
-## What's not here yet
+## Not included
 
-- The stretch from the plan: reading each price tag with Cosmos Reason as `tagPrice`, with
+- Price checks: reading each shelf tag with a Cosmos Reason model as `tagPrice`, with
   `systemPrice` from the planogram file, to flag `price_mismatch`. NVIDIA's hosted Cosmos
   API is off for now.
 - NV-CLIP, the obvious hosted embedding, is deprecated on build.nvidia.com, so item matching
