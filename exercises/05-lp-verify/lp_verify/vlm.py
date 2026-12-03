@@ -1,9 +1,10 @@
 """Ask a vision language model hosted by NVIDIA whether a flagged clip backs the alert.
 
-The model sees evenly spaced, face-blurred frames from the clip, in order, and answers with
-one line of JSON: a yes or no verdict, a confidence, a one-sentence reason about the item,
-and a point on the item in one of the frames. The call goes to NVIDIA's OpenAI-compatible
-endpoint (build.nvidia.com) with NVIDIA_API_KEY.
+The model sees evenly spaced, face-blurred frames from the clip, in order, tiled four to an
+image in numbered 2x2 grids. It answers with one line of JSON: a yes or no verdict, a
+confidence, a one-sentence reason about the item, and a point on the item in one of the frames. NVIDIA's hosted endpoint takes at most 12 images
+in a request, so the grids let it see up to 48 frames, every frame of a RetailAction clip. The
+call goes to NVIDIA's OpenAI-compatible endpoint (build.nvidia.com) with NVIDIA_API_KEY.
 
 The default model is NVIDIA Nemotron 3 Nano Omni, the same one the OISS demo's second look
 uses. NVIDIA_VISION_MODEL picks another, such as nvidia/cosmos3-nano-reasoner when NVIDIA
@@ -34,6 +35,11 @@ from lab.net import urlopen  # certifi's root certificates, so uv's Python on a 
 
 URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 DEFAULT_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+GRID = 2  # frames per side of one request image
+MAX_IMAGES = 12  # the most images NVIDIA's hosted endpoint takes in one request; 13 fail with a 422
+MAX_FRAMES = MAX_IMAGES * GRID * GRID
+# Pixels per frame in a grid. Counting takes on RetailAction, 320 beat 640 (11 of 15 verdicts right to 8).
+CELL_WIDTH = 320
 MODEL_NAMES = {
     DEFAULT_MODEL: "NVIDIA Nemotron 3 Nano Omni",
     "nvidia/cosmos3-nano-reasoner": "NVIDIA Cosmos 3 Nano Reasoner",
@@ -42,6 +48,7 @@ MODEL_NAMES = {
 
 CONCEAL_PROMPT = (
     "These are {n} frames, in time order, from one store security camera clip. Faces are blurred on purpose.\n"
+    "The frames are tiled four to an image in 2x2 grids, read left to right then top to bottom, and each frame's number is written in its top-left corner.\n"
     "Question: does a shopper take an item from the store's shelves or displays and put it into a pocket, bag or "
     "clothing, or otherwise out of sight, instead of into a basket, cart or their hand?\n"
     "Describe only what happens to the item. Never describe what any person looks like or wears, beyond naming "
@@ -55,6 +62,7 @@ CONCEAL_PROMPT = (
 SWEEP_PROMPT = (
     "These are {n} frames, in time order, from a ceiling camera looking straight down at one shopper at a store shelf. "
     "Faces are blurred on purpose.\n"
+    "The frames are tiled four to an image in 2x2 grids, read left to right then top to bottom, and each frame's number is written in its top-left corner.\n"
     "Question: how many separate items does the shopper take off the shelf in this clip? Count each item once. "
     "Items put back count as taken and then put back, so subtract them.\n"
     "Describe only what happens to the items, never what the shopper looks like.\n"
@@ -90,6 +98,25 @@ def data_url(frame: np.ndarray, width: int = 640, quality: int = 80) -> str:
     if not ok:
         raise ValueError("couldn't encode a frame as JPEG")
     return "data:image/jpeg;base64," + base64.b64encode(jpg.tobytes()).decode()
+
+
+def tile(frames: list[np.ndarray], cell_width: int = CELL_WIDTH) -> list[np.ndarray]:
+    """The frames in GRID x GRID grids, read left to right then top to bottom, each numbered from 1
+    in its top-left corner. A last grid that isn't full is padded with black."""
+    h, w = frames[0].shape[:2]
+    size = (cell_width, round(h * cell_width / w))
+    cells = []
+    for i, frame in enumerate(frames):
+        cell = cv2.resize(frame, size, interpolation=cv2.INTER_AREA)
+        for color, thickness in (((0, 0, 0), 6), ((255, 255, 255), 2)):
+            cv2.putText(cell, str(i + 1), (10, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.2, color, thickness, cv2.LINE_AA)
+        cells.append(cell)
+    per = GRID * GRID
+    cells += [np.zeros_like(cells[0])] * (-len(cells) % per)
+    return [
+        np.vstack([np.hstack(cells[k + r * GRID : k + (r + 1) * GRID]) for r in range(GRID)])
+        for k in range(0, len(cells), per)
+    ]
 
 
 def thinks(model: str) -> bool:
@@ -216,7 +243,7 @@ class Checker:
     def ask(self, prompt: str, frames: list[np.ndarray], min_takes: int | None = None) -> Verdict | None:
         if self.mode == "off":
             return None
-        images = [data_url(f) for f in frames]
+        images = [data_url(g, width=GRID * CELL_WIDTH) for g in tile(frames)]
         digest = hashlib.sha256(json.dumps([self.model, prompt, images]).encode()).hexdigest()[:24]
         path = self.cache / f"{digest}.json"
         hit = path.exists()

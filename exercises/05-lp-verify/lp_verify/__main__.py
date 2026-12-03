@@ -10,11 +10,19 @@ from pathlib import Path
 from lab.detectors.models import PROVIDER_HELP, provider_arg
 
 from . import intel, poselift, retailaction
+from .vlm import MAX_FRAMES, MAX_IMAGES
 
 ROOT = Path(__file__).resolve().parents[3]  # the repo: data/, models/ and out/ are shared
 DATA = ROOT / "data"
 OUT = ROOT / "out" / "05-lp-verify"  # everything this exercise writes
 RECORD = "default"  # --mcap with no folder: record to <out>/mcap
+
+
+def frames_arg(value: str) -> int:
+    n = int(value)
+    if not 1 <= n <= MAX_FRAMES:
+        raise argparse.ArgumentTypeError(f"must be 1 to {MAX_FRAMES}: NVIDIA's endpoint takes {MAX_IMAGES} images, four frames to each")
+    return n
 
 
 def cmd_poselift(args: argparse.Namespace) -> int:
@@ -96,9 +104,9 @@ def cmd_inspect(args: argparse.Namespace) -> int:
         v = poselift.load_video(*pl[0])
         print(f"  {v.name}: {v.n_frames} frames, {len(v.tracks)} people")
     clips = intel.find_clips(Path(args.intel))
-    print(f"Intel: {len(clips)} clips, {sum(c.concealment for c in clips)} read as concealment")
+    print(f"Intel: {len(clips)} clips, all innocent controls")
     for c in clips[: args.show]:
-        print(f"  {'CONCEAL' if c.concealment else 'normal '} {c.id}: {c.description[:110]}")
+        print(f"  {c.id}: {c.description[:110]}")
     samples = retailaction.find_samples(Path(args.retailaction))
     sweeps, singles = retailaction.candidates(samples, retailaction.SweepRule(), 0)
     print(f"RetailAction: {len(samples)} samples, {len(sweeps)} shelf sweeps by the default rule")
@@ -124,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--controls", type=int, default=10, help="single-take RetailAction clips mixed in as false alarms")
     v.add_argument("--min-takes", type=int, default=3)
     v.add_argument("--radius", type=float, default=0.15)
-    v.add_argument("--frames", type=int, default=8, help="frames sent to the VLM per clip")
+    v.add_argument("--frames", type=frames_arg, default=MAX_FRAMES, help=f"frames sent to the VLM per clip, four to an image (at most {MAX_FRAMES})")
     v.add_argument("--blur", choices=["faces", "people"], default="faces")
     v.add_argument("--vlm", choices=["live", "replay", "off"], default="live")
     v.add_argument("--vlm-model", default=None, help="default: $NVIDIA_VISION_MODEL or Nemotron 3 Nano Omni")

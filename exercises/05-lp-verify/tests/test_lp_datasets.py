@@ -2,12 +2,9 @@ from lp_verify import intel, retailaction
 from lp_fixture import intel_dataset, retailaction_dataset
 
 
-def test_intel_descriptions_and_concealment(tmp_path):
+def test_intel_descriptions(tmp_path):
     clips = {c.id: c for c in intel.find_clips(intel_dataset(tmp_path))}
     assert set(clips) == {"clip_conceal", "clip_normal", "clip_not"}
-    assert clips["clip_conceal"].concealment
-    assert not clips["clip_normal"].concealment
-    assert not clips["clip_not"].concealment  # negated
     assert "basket" in clips["clip_normal"].description
 
 

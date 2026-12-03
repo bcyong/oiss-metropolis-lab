@@ -18,11 +18,12 @@ only the ones it backs become Incidents.
 PoseLift poses (no pixels)      -> reach-then-conceal rule -> precision and recall vs per-frame labels
                                    (tunes the trigger; writes no records)
 
-Intel retail clips              -> every clip is a candidate (incidentType other)
+Intel retail clips              -> every clip is a candidate (incidentType other), all of them innocent
 RetailAction take labels        -> shelf sweep: 3+ takes at one spot (incidentType shelf_sweep),
                                    plus single-take clips mixed in as false alarms
    -> NVIDIA PeopleNet face and person boxes -> faces blurred in every frame
-   -> 8 evenly spaced blurred frames -> NVIDIA Nemotron 3 Nano Omni (or Cosmos) on build.nvidia.com
+   -> up to 48 evenly spaced blurred frames, four to an image in numbered 2x2 grids
+   -> NVIDIA Nemotron 3 Nano Omni (or Cosmos) on build.nvidia.com
    -> yes: Evidence (blurred clip, 90-day retention, asset protection and store manager)
            + Incident (status open, the VLM's confidence, a one-line summary of what happened to the item)
    -> no:  review-log.jsonl only, outside OISS
@@ -83,7 +84,9 @@ uv run python exercises/05-lp-verify/fetch/poselift.py
 - **Intel Video Summarization for Retail** (180 MB, CC BY-SA 4.0): short shopper clips with one
   written description each. Not anonymized: the card says the clips hold personally identifiable
   information, so keep them on your disk and never publish their frames. Intel's card also advises
-  against using the set to detect theft directly; here the descriptions only grade the VLM.
+  against using the set to detect theft directly, and none of its 16 descriptions shows an item
+  being concealed. So every Intel clip is an innocent control: it counts the VLM's false alarms on
+  ordinary shopping, and the report gives it no recall.
 - **RetailAction by Standard AI**: the script streams the test split and keeps the first 400 of its
   2,501 clips (`--limit` for more). Faces are already blurred. Its license allows use and derived
   work, asks you to credit Standard Cognition, include the license and keep its NOTICE text with
@@ -103,8 +106,8 @@ Check what was found:
 uv run python -m lp_verify inspect
 ```
 
-It prints PeopleNet's tensors and the ONNX Runtime providers on your machine, the clip counts, how each
-Intel description was read (concealment or not), and how many RetailAction clips are shelf sweeps.
+It prints PeopleNet's tensors and the ONNX Runtime providers on your machine, the clip counts, the
+start of each Intel description, and how many RetailAction clips are shelf sweeps.
 
 ### Your NVIDIA API key
 

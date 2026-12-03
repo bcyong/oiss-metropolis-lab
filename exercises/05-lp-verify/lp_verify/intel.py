@@ -5,39 +5,23 @@
 
 The description is the first "gpt" turn, as in Intel's own loader. The clips are CC BY-SA 4.0
 and are NOT anonymized, so lp_verify blurs faces before a clip is sent anywhere or stored.
-Intel's card also advises against using the set to detect theft directly; here it only
-measures whether the VLM's verdict agrees with a human-written description.
-
-Ground truth comes from the description: a clip counts as concealment when its description
-says an item went into a pocket, bag, clothing or out of sight. The words are in CONCEAL, and
-`python -m lp_verify inspect` prints how each clip was read so you can check them.
+Intel's card also advises against using the set to detect theft directly, and none of its 16
+descriptions shows an item being concealed. So every clip is an innocent control: it measures
+how often the VLM raises a false alarm on ordinary shopping, never whether it catches a theft.
+`python -m lp_verify inspect` prints each description so you can check.
 """
 
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass
 from pathlib import Path
-
-CONCEAL = re.compile(
-    r"\b(conceal\w*|hid(e|es|ing|den)?|pocket\w*|stuff\w*|tuck\w*|slip\w*|"
-    r"under (his|her|their) (shirt|jacket|coat|hoodie|sweater)|into (his|her|their|a) (bag|backpack|purse|jacket|coat)|"
-    r"shoplift\w*|steal\w*|stole\w*|theft)\b",
-    re.I,
-)
-NEGATED = re.compile(r"\b(no|not|without|never)\b[^.]{0,40}\b(conceal|hid|pocket|steal|stole|theft|shoplift)", re.I)
-
 
 @dataclass(frozen=True)
 class Clip:
     id: str
     video: Path
     description: str
-
-    @property
-    def concealment(self) -> bool:
-        return bool(CONCEAL.search(self.description)) and not NEGATED.search(self.description)
 
 
 def _description(entry: dict) -> str:

@@ -3,7 +3,9 @@ import json
 from lab.oiss import check
 from lp_verify import pipeline, retailaction, store
 from lp_verify.feed import write_feed, write_layout, write_mcap
-from lp_verify.vlm import DEFAULT_MODEL, Checker
+import numpy as np
+
+from lp_verify.vlm import CELL_WIDTH, DEFAULT_MODEL, MAX_FRAMES, SWEEP_PROMPT, Checker, tile
 from lp_fixture import face_detector, intel_dataset, retailaction_dataset
 
 
@@ -21,6 +23,8 @@ def test_end_to_end_writes_valid_oiss_and_logs(tmp_path):
     cands = pipeline.intel_candidates(intel_dataset(tmp_path / "intel"))
     cands += pipeline.retailaction_candidates(retailaction_dataset(tmp_path / "ra"), retailaction.SweepRule(), controls=5)
     assert [c.trigger for c in cands] == ["other"] * 3 + ["shelf_sweep"] * 2
+    # Intel's descriptions show no concealment, so even one that says "pocket" is an innocent control.
+    assert [c.truth for c in cands if c.source == "intel"] == [False] * 3
 
     out = tmp_path / "out"
     checker = Checker(out / "vlm-cache", mode="live", transport=fake_vlm)
@@ -52,7 +56,7 @@ def test_end_to_end_writes_valid_oiss_and_logs(tmp_path):
     assert len(alerts) == 5 and alerts[3]["trigger"]["incidentType"] == "shelf_sweep" and alerts[3]["vlm"]["takes"] == 3
     assert (reports / "review-log.jsonl").read_text() == ""
     report = (reports / "report.md").read_text()
-    assert "| intel | 3 | 33% (1 of 3) | 33% (1 of 3) | 100% (1 of 1) |" in report
+    assert "| intel | 3 | 0% (0 of 3) | 0% (0 of 3) | n/a |" in report
     assert "| retailaction | 2 | 50% (1 of 2) | 50% (1 of 2) | 100% (1 of 1) |" in report
 
     feed = write_feed(outcomes, reports)
@@ -88,3 +92,19 @@ def test_run_folder_is_named_for_the_vlm(tmp_path):
     assert Checker(tmp_path, DEFAULT_MODEL, mode="replay").folder == "nemotron-3-nano-omni-30b-a3b-reasoning"
     assert Checker(tmp_path, "nvidia/cosmos3-nano-reasoner", mode="replay").folder == "cosmos3-nano-reasoner"
     assert Checker(tmp_path, mode="off").folder == "no-vlm"
+
+
+def test_the_vlm_sees_every_frame_in_numbered_grids(tmp_path):
+    sent = []
+
+    def counts_images(body, key):
+        sent.append([part for part in body["messages"][0]["content"] if part["type"] == "image_url"])
+        return {"choices": [{"message": {"content": '{"takes": 3, "point": {"frame": 30, "x": 0.5, "y": 0.5}}'}}]}
+
+    frames = [np.full((60, 80, 3), i, np.uint8) for i in range(30)]
+    verdict = Checker(tmp_path, mode="live", transport=counts_images).ask(SWEEP_PROMPT.format(n=30), frames, 3)
+    assert len(sent[0]) == 8  # 30 frames, four to an image
+    assert verdict.takes == 3 and verdict.point["frame"] == 29  # the model numbers frames across grids
+    grids = tile(frames)
+    assert len(grids) == 8 and grids[0].shape == (2 * 240, 2 * CELL_WIDTH, 3)
+    assert MAX_FRAMES == 48
