@@ -26,6 +26,8 @@ from pathlib import Path
 
 from lab.detectors.models import PROVIDER_HELP, provider_arg
 
+from . import nvidia
+
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "out" / "06-search"  # everything this exercise writes
 FOLDERS = {"peoplenet": "peoplenet", "peoplenet-transformer": "peoplenet-transformer", "none": "no-detector"}
@@ -225,7 +227,10 @@ def main(argv: list[str] | None = None) -> int:
     ii.set_defaults(fn=cmd_inspect_intel)
 
     a = p.parse_args(argv)
-    return a.fn(a)
+    try:
+        return a.fn(a)
+    except nvidia.MissingKey as e:
+        raise SystemExit(f"error: {e}") from None
 
 
 if __name__ == "__main__":

@@ -24,10 +24,14 @@ ANSWER_MODEL = os.environ.get("NVIDIA_ANSWER_MODEL", "nvidia/nemotron-3-ultra-55
 EMBED_MODEL = os.environ.get("NVIDIA_EMBED_MODEL", "nvidia/nemotron-3.5-embed-1b")
 
 
+class MissingKey(RuntimeError):
+    """An ordinary error, not SystemExit, so the MCP server reports it to the model as a tool error."""
+
+
 def api_key() -> str:
     key = os.environ.get("NVIDIA_API_KEY")
     if not key:
-        raise SystemExit("Set NVIDIA_API_KEY to your build.nvidia.com key.")
+        raise MissingKey("Set NVIDIA_API_KEY to your build.nvidia.com key.")
     return key
 
 
