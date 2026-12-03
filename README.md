@@ -38,8 +38,9 @@ data, and the lab's stores and items are made up even when the footage is real.
 
 ## Setup
 
-You need git, [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. Every exercise runs on an Apple silicon
-Mac with Core ML, and on Linux with an NVIDIA GPU through CUDA.
+You need git, [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. Exercises 1 to 6 run on an Apple silicon
+Mac with Core ML, and on Linux with an NVIDIA GPU through CUDA. Exercise 7 runs DeepStream in its container, so it
+needs Linux with an NVIDIA GPU of the Turing generation or later, such as a cloud GPU.
 
 ```sh
 git clone --recurse-submodules https://github.com/bcyong/oiss-metropolis-lab
@@ -57,8 +58,8 @@ Exercises 5 and 6 also call NVIDIA's hosted models, which run the same from eith
 ### On an NVIDIA GPU
 
 On Linux x86_64 the lab installs ONNX Runtime's GPU build. `--extra cuda` adds the CUDA 12 and cuDNN libraries
-as Python wheels, so the machine needs only the NVIDIA driver, not a CUDA toolkit. The lab doesn't use
-TensorRT or DeepStream; exercise 7 is for those.
+as Python wheels, so the machine needs only the NVIDIA driver, not a CUDA toolkit. Exercises 1 to 6 don't use
+TensorRT or DeepStream; exercise 7 runs them in DeepStream's container.
 
 - **Which GPU:** `--provider cuda` runs on GPU 0, and `--provider cuda:1` on GPU 1, numbered as
   `nvidia-smi` numbers them. `CUDA_VISIBLE_DEVICES` works too, and takes a GPU's UUID.
@@ -96,7 +97,7 @@ technologies and other libraries it uses, and the Metropolis service it stands i
 | 4 | [Shelf detection and planogram compliance](exercises/04-shelf/) | Grounding DINO, [NVIDIA Retail Object Recognition](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/retail_object_recognition) (optional) | ShelfObservation, Evidence |
 | 5 | [Loss prevention verification](exercises/05-lp-verify/) | [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard) ([NVIDIA Cosmos Reason](https://docs.nvidia.com/cosmos/latest/reason2/) when available) | Incident, Evidence |
 | 6 | [Video search and an MCP server](exercises/06-search/) | [NVIDIA PeopleNet Transformer v2](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet_transformer_v2) or [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet), [NVIDIA Nemotron 3 Nano Omni](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard), [NVIDIA NeMo Retriever](https://docs.api.nvidia.com/nim/reference/nvidia-llama-3_2-nv-embedqa-1b-v2), [NVIDIA Nemotron 3 Ultra](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/modelcard), [NVIDIA PhysicalAI-SmartSpaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces) footage | Evidence |
-| 7 | DeepStream on a cloud GPU | [NVIDIA DeepStream](https://docs.nvidia.com/metropolis/deepstream/dev-guide/), [NVIDIA TensorRT](https://developer.nvidia.com/tensorrt) (planned) | ZoneMetric, ShopperPath |
+| 7 | [DeepStream on a cloud GPU](exercises/07-deepstream/) | [NVIDIA DeepStream](https://docs.nvidia.com/metropolis/deepstream/dev-guide/), [NVIDIA TensorRT](https://developer.nvidia.com/tensorrt), [NVIDIA PeopleNet](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tao/models/peoplenet) | ZoneMetric, ShopperPath |
 
 ## Moving to a newer OISS
 
