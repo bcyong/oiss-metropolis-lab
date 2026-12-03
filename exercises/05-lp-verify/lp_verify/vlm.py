@@ -7,8 +7,10 @@ in a request, so the grids let it see up to 48 frames, every frame of a RetailAc
 call goes to NVIDIA's OpenAI-compatible endpoint (build.nvidia.com) with NVIDIA_API_KEY.
 
 The default model is NVIDIA Nemotron 3 Nano Omni, the same one the OISS demo's second look
-uses. NVIDIA_VISION_MODEL picks another, such as nvidia/cosmos3-nano-reasoner when NVIDIA
-serves it to your key; a Cosmos Reason model is given room to think before it answers.
+uses. NVIDIA_VISION_MODEL picks another, and a Cosmos model is given room to think before it
+answers. VLM_BASE_URL points the call at any other OpenAI-compatible server instead, such as
+llama.cpp, vLLM or an NVIDIA NIM running a model you host; VLM_API_KEY is its key, if it
+needs one. NVIDIA_API_KEY only ever goes to NVIDIA.
 
 Answers are cached under the output folder by a hash of the model, the prompt and the frames,
 so a rerun costs nothing and the free endpoint's rate limit only bites once.
@@ -17,6 +19,7 @@ so a rerun costs nothing and the free endpoint's rate limit only bites once.
 from __future__ import annotations
 
 import base64
+import functools
 import hashlib
 import json
 import os
@@ -33,7 +36,7 @@ import numpy as np
 
 from lab.net import urlopen  # certifi's root certificates, so uv's Python on a Mac can verify HTTPS
 
-URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 DEFAULT_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
 GRID = 2  # frames per side of one request image
 MAX_IMAGES = 12  # the most images NVIDIA's hosted endpoint takes in one request; 13 fail with a 422
@@ -135,15 +138,16 @@ def request_body(prompt: str, images: list[str], model: str) -> dict:
     return body
 
 
-def http_transport(body: dict, key: str, retries: int = 4) -> dict:
+def http_transport(body: dict, key: str, retries: int = 4, base_url: str = NVIDIA_BASE_URL) -> dict:
     data = json.dumps(body).encode()
+    headers = {"content-type": "application/json", "accept": "application/json"}
+    if key:
+        headers["authorization"] = f"Bearer {key}"
     for attempt in range(retries + 1):
-        req = urllib.request.Request(
-            URL, data=data, method="POST",
-            headers={"authorization": f"Bearer {key}", "content-type": "application/json", "accept": "application/json"},
-        )
+        req = urllib.request.Request(f"{base_url}/chat/completions", data=data, method="POST", headers=headers)
         try:
-            with urlopen(req, timeout=90) as r:
+            # A model on your own GPU can think for minutes over eight images.
+            with urlopen(req, timeout=600) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
             if e.code in (429, 500, 502, 503, 504) and attempt < retries:
@@ -220,14 +224,25 @@ def parse(text: str, model: str, n_frames: int, min_takes: int | None = None) ->
 class Checker:
     """Asks the model about one clip's frames. mode is 'live', 'replay' (cache only) or 'off'."""
 
-    def __init__(self, cache: Path, model: str | None = None, mode: str = "live", transport: Transport | None = None, key: str | None = None) -> None:
+    def __init__(
+        self, cache: Path, model: str | None = None, mode: str = "live", transport: Transport | None = None,
+        key: str | None = None, base_url: str | None = None,
+    ) -> None:
         self.model = model or os.environ.get("NVIDIA_VISION_MODEL") or DEFAULT_MODEL
         self.mode = mode
         self.cache = cache
-        self.transport = transport or http_transport
-        self.key = key if key is not None else os.environ.get("NVIDIA_API_KEY", "")
-        if mode == "live" and transport is None and not self.key:
-            raise SystemExit("Set NVIDIA_API_KEY (a build.nvidia.com key), or pass --vlm off or --vlm replay.")
+        self.base_url = (base_url or os.environ.get("VLM_BASE_URL") or NVIDIA_BASE_URL).rstrip("/")
+        self.transport = transport or functools.partial(http_transport, base_url=self.base_url)
+        # Your NVIDIA key goes only to NVIDIA, never to a server someone else may run.
+        nvidia = self.base_url == NVIDIA_BASE_URL
+        self.key = key if key is not None else os.environ.get("NVIDIA_API_KEY" if nvidia else "VLM_API_KEY", "")
+        if mode == "live" and transport is None and nvidia and not self.key:
+            raise SystemExit("Set NVIDIA_API_KEY (a build.nvidia.com key), set VLM_BASE_URL for another server, or pass --vlm off or --vlm replay.")
+
+    @property
+    def server(self) -> str:
+        """Where the model runs: build.nvidia.com, or the base URL of another server."""
+        return "build.nvidia.com" if self.base_url == NVIDIA_BASE_URL else self.base_url
 
     @property
     def name(self) -> str:
@@ -244,7 +259,9 @@ class Checker:
         if self.mode == "off":
             return None
         images = [data_url(g, width=GRID * CELL_WIDTH) for g in tile(frames)]
-        digest = hashlib.sha256(json.dumps([self.model, prompt, images]).encode()).hexdigest()[:24]
+        # Another server's answers are its own, even under the same model name.
+        server = [] if self.base_url == NVIDIA_BASE_URL else [self.base_url]
+        digest = hashlib.sha256(json.dumps([self.model, prompt, images, *server]).encode()).hexdigest()[:24]
         path = self.cache / f"{digest}.json"
         hit = path.exists()
         if hit:

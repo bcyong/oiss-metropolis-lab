@@ -70,9 +70,9 @@ def cmd_verify(args: argparse.Namespace) -> int:
     except (FileNotFoundError, ProviderUnavailable) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    checker = Checker(OUT / "cache" / "vlm", args.vlm_model, args.vlm)
+    checker = Checker(OUT / "cache" / "vlm", args.vlm_model, args.vlm, base_url=args.vlm_url)
     out = Path(args.out) if args.out else OUT / checker.folder
-    print(f"{len(candidates)} candidates; faces blurred with {detector.name}; verdicts from {checker.name} ({args.vlm})")
+    print(f"{len(candidates)} candidates; faces blurred with {detector.name}; verdicts from {checker.name} on {checker.server} ({args.vlm})")
     outcomes, folder = run(
         candidates, out=out, detector=detector, detector_model=detector.provenance,
         checker=checker, frames_per_clip=args.frames, blur_mode=args.blur,
@@ -136,6 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--blur", choices=["faces", "people"], default="faces")
     v.add_argument("--vlm", choices=["live", "replay", "off"], default="live")
     v.add_argument("--vlm-model", default=None, help="default: $NVIDIA_VISION_MODEL or Nemotron 3 Nano Omni")
+    v.add_argument("--vlm-url", default=None, help="an OpenAI-compatible server's base URL, such as http://localhost:8080/v1 (default: $VLM_BASE_URL or build.nvidia.com)")
     v.add_argument("--model", default=None, help="PeopleNet .onnx (default: the first under models/peoplenet/)")
     v.add_argument("--provider", type=provider_arg, default="cpu", help=PROVIDER_HELP)
     v.add_argument("--mcap", nargs="?", const=RECORD, default=None, help="also record for Foxglove, with a layout beside it, to <out>/mcap or the folder given")

@@ -165,7 +165,7 @@ def report(outcomes: list[Outcome], checker: Checker) -> str:
     def pct(a: int, b: int) -> str:
         return "n/a" if b == 0 else f"{100 * a / b:.0f}% ({a} of {b})"
 
-    lines = ["# Loss prevention verification", "", f"VLM: {checker.name} (`{checker.model}`), mode {checker.mode}.", ""]
+    lines = ["# Loss prevention verification", "", f"VLM: {checker.name} (`{checker.model}`) on {checker.server}, mode {checker.mode}.", ""]
     lines += ["| Source | Candidates | Precision without the VLM | Precision with the VLM | Recall with the VLM |", "|---|---|---|---|---|"]
     for source in ("intel", "retailaction", None):
         rows = [o for o in outcomes if source is None or o.candidate.source == source]
