@@ -24,6 +24,8 @@ import json
 import sys
 from pathlib import Path
 
+from lab.detectors.models import PROVIDER_HELP, provider_arg
+
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "out" / "06-search"  # everything this exercise writes
 FOLDERS = {"peoplenet": "peoplenet", "peoplenet-transformer": "peoplenet-transformer", "none": "no-detector"}
@@ -42,9 +44,14 @@ def _index_path(a) -> Path:
 def _detector(model: str, provider: str):
     if model == "none":
         return None
+    from lab.detectors import ProviderUnavailable
+
     from .people import PeopleNet
 
-    return PeopleNet(model, provider)
+    try:
+        return PeopleNet(model, provider)
+    except ProviderUnavailable as e:
+        raise SystemExit(f"error: {e}") from None
 
 
 def _captioner(name: str):
@@ -187,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--keyframes", type=int, default=4, help="frames sent to the VLM per chunk (default 4)")
     i.add_argument("--captioner", choices=["nvidia", "none"], default="nvidia")
     i.add_argument("--embedder", choices=["nvidia", "hashing"], default="nvidia")
-    i.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu", help="ONNX Runtime provider for the detector")
+    i.add_argument("--provider", type=provider_arg, default="cpu", help=f"ONNX Runtime provider for the detector: {PROVIDER_HELP}")
     i.add_argument("--no-h264", action="store_true", help="keep OpenCV's mp4v clips instead of re-encoding with ffmpeg")
     i.set_defaults(fn=cmd_index)
 

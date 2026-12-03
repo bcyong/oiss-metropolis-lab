@@ -7,6 +7,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from lab.detectors.models import PROVIDER_HELP, provider_arg
+
 from . import detectors, embed, pipeline, planogram, scale
 from .dataset import load_shelves, load_sku110k
 
@@ -21,10 +23,10 @@ RECORD = "default"  # --mcap with no folder: record to <out>/mcap
 def _detector_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--detector", choices=detectors.DETECTORS, default="labels")
     p.add_argument("--prompt", default=detectors.DEFAULT_PROMPT, help="Grounding DINO text prompt, classes split by ' . '")
-    p.add_argument("--threshold", type=float, default=0.3, help="Grounding DINO box score threshold")
-    p.add_argument("--model", default=detectors.DEFAULT_MODEL, help="Grounding DINO model on Hugging Face (grounding-dino-base is larger and slower)")
-    p.add_argument("--device", choices=detectors.DEVICES, default="auto", help="PyTorch device for Grounding DINO (auto: a Mac's GPU, CUDA, then CPU)")
-    p.add_argument("--min-score", type=float, default=0.3, help="drop detections below this score")
+    p.add_argument("--threshold", type=float, default=detectors.DEFAULT_THRESHOLD, help="Grounding DINO box score threshold")
+    p.add_argument("--tiles", type=int, default=detectors.DEFAULT_TILES, help="Grounding DINO tiles across the photo's short side; 0 runs the whole photo at once")
+    p.add_argument("--provider", type=provider_arg, default="cpu", help=f"ONNX Runtime provider for the models: {PROVIDER_HELP}. Grounding DINO runs on the CPU on a Mac")
+    p.add_argument("--min-score", type=float, default=detectors.DEFAULT_THRESHOLD, help="drop detections below this score")
     p.add_argument("--cache", type=Path, default=OUT / "cache", help="where each photo's detections are kept, so a rerun skips the model")
 
 
@@ -33,7 +35,7 @@ def _make_detector(args) -> detectors.Detector:
         return detectors.make("labels")
     return detectors.make(
         args.detector, args.cache, prompt=args.prompt, threshold=args.threshold,
-        model=args.model, device=args.device,
+        tiles=args.tiles, provider=args.provider,
     )
 
 
@@ -77,7 +79,6 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--count", type=int, default=5)
     r.add_argument("--data", type=Path, default=SHELVES)
     r.add_argument("--embedder", choices=embed.EMBEDDERS, default="color")
-    r.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu", help="ONNX Runtime provider for retail-recognition")
     r.add_argument("--swap", nargs=2, metavar="FACING", help="swap the items of two facings on one photo to test misplaced_item")
     r.add_argument("--out", type=Path, help="output folder (default out/04-shelf/<detector>)")
     r.add_argument("--start", default=DEFAULT_START, help="time of the first look")
@@ -92,12 +93,12 @@ def main(argv: list[str] | None = None) -> int:
     _detector_args(g)
 
     m = sub.add_parser("inspect", help="print NVIDIA Retail Object Recognition's input and output tensors")
-    m.add_argument("--provider", choices=["cpu", "coreml", "cuda"], default="cpu")
+    m.add_argument("--provider", type=provider_arg, default="cpu", help=PROVIDER_HELP)
 
     args = p.parse_args(argv)
     try:
         return _run(args)
-    except (FileNotFoundError, ValueError, RuntimeError) as e:
+    except (FileNotFoundError, ValueError, RuntimeError) as e:  # ProviderUnavailable is a RuntimeError
         print(f"error: {e}")
         return 2
 

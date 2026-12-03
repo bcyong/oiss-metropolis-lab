@@ -67,8 +67,10 @@ class RetailRecognition:
         models = sorted(folder.rglob("*.onnx"))
         if not models:
             raise FileNotFoundError(f"no .onnx under {folder}. Run exercises/04-shelf/fetch/retail_recognition.py first.")
-        providers = {"cpu": ["CPUExecutionProvider"], "coreml": ["CoreMLExecutionProvider", "CPUExecutionProvider"], "cuda": ["CUDAExecutionProvider", "CPUExecutionProvider"]}[provider]
-        self.session = ort.InferenceSession(str(models[0]), providers=[p for p in providers if p in ort.get_available_providers()])
+        from lab.detectors import check_session, providers_for
+
+        self.session = ort.InferenceSession(str(models[0]), providers=providers_for(provider))
+        check_session(self.session, provider)
         self.input = self.session.get_inputs()[0]
         self.output = output or self._pick_output()
 

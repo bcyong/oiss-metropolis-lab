@@ -113,6 +113,10 @@ uv run python -m video_search index smartspaces --scene scene_072 --model people
 uv run python -m video_search index smartspaces --scene scene_072 --model peoplenet-transformer --provider coreml
 ```
 
+On Linux with an NVIDIA GPU, the detector runs with `--provider cuda` instead (`cuda:1` for the second GPU
+`nvidia-smi` lists), after the CUDA setup in the main README. Captions, embeddings and answers come
+from NVIDIA's hosted models either way.
+
 Add any other exercise's store days, so the agent can cite their records too (exercise 1's
 ZoneMetrics, for example):
 

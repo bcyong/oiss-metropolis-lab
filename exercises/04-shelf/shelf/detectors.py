@@ -2,29 +2,29 @@
 
   labels          the dataset's own product boxes. Not a model: it checks the planogram
                   logic on its own, and scores 1.0 by definition
-  grounding-dino  Grounding DINO (IDEA Research, Apache 2.0), run on your own machine
-                  through Hugging Face Transformers and PyTorch: open-vocabulary detection
-                  from a text prompt, asked for products and empty shelf space. It is the
-                  open model NVIDIA's NV Grounding DINO and TAO Grounding DINO are built on
+  grounding-dino  Grounding DINO (IDEA Research, Apache 2.0), run on your own machine on
+                  ONNX Runtime: open-vocabulary detection from a text prompt, asked for
+                  products and empty shelf space. It is the open model NVIDIA's NV Grounding
+                  DINO and TAO Grounding DINO are built on
 
 NVIDIA's hosted NV Grounding DINO and Retail Object Detection endpoints on build.nvidia.com
 are deprecated (asset uploads answer HTTP 410), and the TAO Grounding DINO model runs only
 in TAO Toolkit or TensorRT, so neither runs on a Mac.
 
-Grounding DINO needs the lab's grounding-dino extra (PyTorch, torchvision and Transformers):
-
-    uv run --extra grounding-dino python -m shelf run --detector grounding-dino
-
-It runs on a Mac's GPU (MPS) when there is one, CUDA on an NVIDIA GPU, and the CPU
-otherwise. The model's weights come from Hugging Face the first time, and every photo's
-detections are kept under the cache folder, so a rerun doesn't run the model again.
+The model is Hugging Face's ONNX export of grounding-dino-tiny, which
+`exercises/04-shelf/fetch/grounding_dino.py` downloads to models/grounding-dino-tiny/. Its input is
+a fixed 800x800, and a whole shelf photo shrunk that far leaves products too small to find, so the
+photo is cut into overlapping square tiles (`tiles` across its short side), each tile is run on
+its own, and the boxes are put back together. It runs with CUDA on an NVIDIA GPU or on the CPU;
+Core ML can't build this model, so on a Mac it runs on the CPU. Every photo's detections are kept
+under the cache folder, so a rerun doesn't run the model again.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-import os
+import math
 from pathlib import Path
 from typing import Callable, Protocol, Sequence
 
@@ -34,10 +34,13 @@ import numpy as np
 from .boxes import EMPTY, PRICE, PRODUCT, Box, nms
 from .dataset import ShelfPhoto
 
-DEFAULT_MODEL = "IDEA-Research/grounding-dino-tiny"
+MODEL_REPO = "onnx-community/grounding-dino-tiny-ONNX"  # where fetch/grounding_dino.py gets it
+MODEL_DIR = Path(__file__).resolve().parents[3] / "models" / "grounding-dino-tiny"
 DEFAULT_PROMPT = "product . empty shelf"
-DEVICES = ("auto", "mps", "cuda", "cpu")
-EXTRA = "grounding-dino"
+DEFAULT_THRESHOLD = 0.15
+DEFAULT_TILES = 4  # tiles across the photo's short side
+OVERLAP = 0.25  # of a tile, shared with its neighbor
+EDGE = 0.02  # a product box this close to a tile edge that's inside the photo is cut off: its neighbor has it whole
 
 # One detection: (x1, y1, x2, y2) in pixels, the text the model matched, its score.
 Raw = tuple[tuple[float, float, float, float], str, float]
@@ -109,18 +112,6 @@ class Cache:
         (self.folder / f"{key}.json").write_text(json.dumps(doc))
 
 
-def pick_device(device: str = "auto") -> str:
-    import torch
-
-    if device != "auto":
-        return device
-    if torch.backends.mps.is_available():
-        return "mps"
-    if torch.cuda.is_available():
-        return "cuda"
-    return "cpu"
-
-
 def phrase_spans(input_ids: Sequence[int], dot: int, special: set[int]) -> list[list[int]]:
     """Token positions of each phrase in a tokenized prompt like '[CLS] product . empty shelf . [SEP]'."""
     spans: list[list[int]] = [[]]
@@ -154,85 +145,132 @@ def read_outputs(logits: np.ndarray, boxes: np.ndarray, spans: list[list[int]], 
     return out
 
 
-class TransformersGroundingDino:
-    """Grounding DINO through Hugging Face Transformers, loaded on first use."""
+class OnnxGroundingDino:
+    """Grounding DINO on ONNX Runtime: one tile in, raw detections out. Loaded on first use."""
 
-    def __init__(self, model_id: str = DEFAULT_MODEL, device: str = "auto", threshold: float = 0.3) -> None:
-        # A few of the model's operations have no Metal kernel yet; let them run on the CPU.
-        os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
-        try:
-            import torch
-            from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
-        except ImportError as e:
-            raise RuntimeError(
-                f"Grounding DINO needs PyTorch and Transformers ({e.name} is missing). "
-                f"Run it with `uv run --extra {EXTRA} python -m shelf ...`."
-            ) from None
-        self.torch = torch
-        self.device = pick_device(device)
+    MEAN = np.array([0.485, 0.456, 0.406], np.float32)
+    STD = np.array([0.229, 0.224, 0.225], np.float32)
+
+    def __init__(self, folder: Path = MODEL_DIR, provider: str = "cpu", threshold: float = DEFAULT_THRESHOLD) -> None:
+        import onnxruntime as ort
+        from tokenizers import Tokenizer
+
+        from lab.detectors import check_session, parse_provider, providers_for
+
+        model = folder / "onnx" / "model.onnx"
+        if not model.exists():
+            raise FileNotFoundError(f"no {model}. Run: uv run python exercises/04-shelf/fetch/grounding_dino.py")
+        if parse_provider(provider)[0] == "coreml":
+            print("Grounding DINO runs on the CPU: Core ML can't build this model")
+            provider = "cpu"
+        opts = ort.SessionOptions()
+        opts.log_severity_level = 3  # errors only
+        self.session = ort.InferenceSession(str(model), opts, providers=providers_for(provider))
+        check_session(self.session, provider)
+        self.providers = self.session.get_providers()
+        shape = {i.name: i.shape for i in self.session.get_inputs()}["pixel_values"]
+        self.size = (int(shape[3]), int(shape[2]))  # the export's fixed input, 800x800
+        self.tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
+        self.dot = self.tokenizer.token_to_id(".")
+        self.special = {self.tokenizer.token_to_id(t) for t in ("[CLS]", "[SEP]", "[PAD]", "[UNK]", "[MASK]")}
         self.threshold = threshold
-        self.processor = AutoProcessor.from_pretrained(model_id)
-        self.model = AutoModelForZeroShotObjectDetection.from_pretrained(model_id).to(self.device).eval()
-        tok = self.processor.tokenizer
-        self.dot = tok.convert_tokens_to_ids(".")
-        self.special = set(tok.all_special_ids)
 
     def __call__(self, rgb: np.ndarray, labels: Sequence[str]) -> list[Raw]:
-        inputs = self.processor(images=[rgb], text=[list(labels)], return_tensors="pt").to(self.device)
-        with self.torch.no_grad():
-            outputs = self.model(**inputs)
-        spans = phrase_spans(inputs.input_ids[0].tolist(), self.dot, self.special)
         h, w = rgb.shape[:2]
-        return read_outputs(
-            outputs.logits[0].float().cpu().numpy(), outputs.pred_boxes[0].float().cpu().numpy(),
-            spans, labels, w, h, self.threshold,
-        )
+        # The prompt as Hugging Face's processor writes it: 'product. empty shelf.'
+        ids = np.array([self.tokenizer.encode(". ".join(labels) + ".").ids], np.int64)
+        shrink = w > self.size[0] or h > self.size[1]
+        x = cv2.resize(rgb, self.size, interpolation=cv2.INTER_AREA if shrink else cv2.INTER_LINEAR)
+        x = ((x.astype(np.float32) / 255.0 - self.MEAN) / self.STD).transpose(2, 0, 1)[None]
+        logits, boxes = self.session.run(None, {
+            "pixel_values": x, "input_ids": ids, "token_type_ids": np.zeros_like(ids),
+            "attention_mask": np.ones_like(ids), "pixel_mask": np.ones((1, self.size[1], self.size[0]), np.int64),
+        })
+        spans = phrase_spans(ids[0].tolist(), self.dot, self.special)
+        return read_outputs(logits[0][:, : ids.shape[1]], boxes[0], spans, labels, w, h, self.threshold)
+
+
+def tile_starts(length: int, size: int, overlap: float = OVERLAP) -> list[int]:
+    """Where tiles of `size` start along a side of `length`, evenly spread, neighbors sharing at least `overlap`."""
+    if size >= length:
+        return [0]
+    n = math.ceil((length - size) / (size * (1 - overlap))) + 1
+    return [round(i * (length - size) / (n - 1)) for i in range(n)]
+
+
+def tile_size(width: int, height: int, tiles: int, overlap: float = OVERLAP) -> int:
+    """The side of a square tile, so that `tiles` of them, overlapping, span the photo's short side."""
+    short = min(width, height)
+    return short if tiles <= 1 else math.ceil(short / (tiles - (tiles - 1) * overlap))
+
+
+def tiled(infer: Infer, rgb: np.ndarray, labels: Sequence[str], tiles: int) -> list[Raw]:
+    """Run the model on overlapping square tiles and put the detections back in the photo's pixels.
+
+    tiles=0 runs the whole photo at once, squeezed to the model's square input. A product cut off by
+    a tile edge inside the photo is dropped, since the overlap gives the next tile all of it.
+    """
+    h, w = rgb.shape[:2]
+    if tiles <= 0:
+        return infer(rgb, labels)
+    size = tile_size(w, h, tiles)
+    edge = EDGE * size
+    out: list[Raw] = []
+    for y in tile_starts(h, size):
+        for x in tile_starts(w, size):
+            for (x1, y1, x2, y2), text, score in infer(rgb[y : y + size, x : x + size], labels):
+                cut = (x1 < edge and x > 0) or (y1 < edge and y > 0) or (x2 > size - edge and x + size < w) or (y2 > size - edge and y + size < h)
+                if cut and _label(text) == PRODUCT:
+                    continue
+                out.append(((x1 + x, y1 + y, x2 + x, y2 + y), text, score))
+    return out
 
 
 class GroundingDino:
     """Open-vocabulary detection: products and empty shelf space from a text prompt."""
 
     name = "grounding-dino"
+    version = MODEL_REPO
 
     def __init__(
         self,
         prompt: str = DEFAULT_PROMPT,
-        threshold: float = 0.3,
-        model: str = DEFAULT_MODEL,
-        device: str = "auto",
+        threshold: float = DEFAULT_THRESHOLD,
+        tiles: int = DEFAULT_TILES,
+        provider: str = "cpu",
         cache: Cache | None = None,
         infer: Infer | None = None,
     ) -> None:
         self.labels = phrases(prompt)
         self.threshold = threshold
-        self.model = model
-        self.device = device
-        self.version = model
+        self.tiles = tiles
+        self.provider = provider
         self.cache = cache or Cache(None)
         self._infer = infer
 
     @property
     def infer(self) -> Infer:
         if self._infer is None:
-            self._infer = TransformersGroundingDino(self.model, self.device, self.threshold)
+            self._infer = OnnxGroundingDino(provider=self.provider, threshold=self.threshold)
         return self._infer
 
     def params(self) -> dict:
-        return {"labels": self.labels, "threshold": self.threshold}
+        return {"labels": self.labels, "threshold": self.threshold, "tiles": self.tiles}
 
     def detect(self, image: np.ndarray, photo: ShelfPhoto) -> list[Box]:
         h, w = image.shape[:2]
-        key = Cache.key(self.name, self.model, json.dumps(self.params(), sort_keys=True), f"{w}x{h}", np.ascontiguousarray(image).tobytes())
+        key = Cache.key(self.name, self.version, json.dumps(self.params(), sort_keys=True), f"{w}x{h}", np.ascontiguousarray(image).tobytes())
         raw = self.cache.get(key)
         if raw is None:
-            raw = self.infer(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), self.labels)
+            raw = tiled(self.infer, cv2.cvtColor(image, cv2.COLOR_BGR2RGB), self.labels, self.tiles)
             self.cache.put(key, raw)
         boxes = []
         for (x1, y1, x2, y2), text, score in raw:
             box = Box(x1, y1, x2, y2, _label(text), score).clip(w, h)
             if box.area > 0:
                 boxes.append(box)
-        return nms(boxes, 0.7)
+        # Neighboring tiles find the same product twice in their overlap.
+        return nms(boxes, 0.5 if self.tiles > 0 else 0.7)
 
 
 DETECTORS = ("labels", "grounding-dino")

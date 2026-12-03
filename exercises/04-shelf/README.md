@@ -9,17 +9,17 @@
   licensed Grounding DINO, is deprecated, so detection runs the open Grounding DINO release.
 - **Metropolis counterpart:** the Few-Shot Product Recognition workflow: detect, embed, match to reference
   images.
-- **Other libraries:** Grounding DINO (IDEA Research) through Hugging Face Transformers and PyTorch, in the
-  `grounding-dino` extra; ONNX Runtime (Core ML or CUDA) for Retail Object Recognition; OpenCV, NumPy,
-  the Foxglove SDK for MCAP recordings, and the OISS validator.
+- **Other libraries:** Grounding DINO (IDEA Research) as Hugging Face's ONNX export, with `tokenizers` for
+  its prompt; ONNX Runtime (Core ML or CUDA) for both models, though Grounding DINO runs on the CPU on a
+  Mac; OpenCV, NumPy, the Foxglove SDK for MCAP recordings, and the OISS validator.
 
 ```text
 shelf photo (Supermarket Shelves, one gondola section per photo)
   -> planogram from the dataset's own boxes: shelves from price-tag rows, a facing per tag,
      capacity, a GS1 02 item number and a reference crop per facing
   -> two looks five minutes apart (the photo, then the same photo a little brighter)
-  -> products and empty shelf space: Grounding DINO (open vocabulary), run locally through
-     Hugging Face Transformers and PyTorch
+  -> products and empty shelf space: Grounding DINO (open vocabulary) on ONNX Runtime, run on
+     overlapping 800x800 tiles of the photo and put back together
   -> each facing: units over capacity = fillLevel, rounded to 5% -> status
   -> each unit's crop matched to the facings' reference crops: observedGtin vs planogramGtin
      (NVIDIA Retail Object Recognition embeddings, as in Few-Shot Product Recognition)
@@ -84,23 +84,31 @@ That's all step 1 needs. The rest is optional, and each piece adds one thing:
 
 | Download | What it adds | Used in | Size | Skip it and |
 |---|---|---|---|---|
-| Grounding DINO | A real detector: finds products and empty shelf in the pixels, instead of reading the dataset's boxes | Steps 2 to 5 | About 1.3 GB (PyTorch and the model) | Only step 1 runs: the planogram logic on the dataset's own boxes |
+| Grounding DINO | A real detector: finds products and empty shelf in the pixels, instead of reading the dataset's boxes | Steps 2 to 5 | About 720 MB (one ONNX file) | Only step 1 runs: the planogram logic on the dataset's own boxes |
 | Retail Object Recognition | NVIDIA's product-matching model, which tells which item sits in each facing (what catches a misplaced item) | Step 4 | Small (one ONNX file) | Item matching uses a color-and-shape baseline, which works but misses look-alike packaging |
 | SKU-110K | 2,936 crowded shelf photos to measure how well Grounding DINO finds gaps at scale | Step 5 | 13.6 GB to download, about 3 GB kept | Everything else runs; you just don't get the at-scale gap number |
 
-**Grounding DINO** needs PyTorch, torchvision and Hugging Face Transformers, kept out of the
-lab's main install because PyTorch is large (about 565 MB installed on a Mac). The
-`grounding-dino` extra adds them, and every Grounding DINO command below passes
-`--extra grounding-dino` so uv keeps them installed:
+**Grounding DINO** comes as an ONNX model, so it runs on ONNX Runtime like every other model in
+the lab, with no PyTorch:
 
 ```sh
-uv sync --extra grounding-dino
+uv run python exercises/04-shelf/fetch/grounding_dino.py
 ```
 
-The first run downloads the model, `IDEA-Research/grounding-dino-tiny` (Apache 2.0, about
-700 MB), from Hugging Face into its usual cache. It runs on a Mac's GPU through PyTorch's
-MPS backend, or on an NVIDIA GPU through CUDA (`--device` picks one, and `--device cpu` compares). `--model IDEA-Research/grounding-dino-base` is the
-larger, slower version.
+It downloads Hugging Face's ONNX export of IDEA Research's `grounding-dino-tiny` (Apache 2.0,
+about 720 MB) to `models/grounding-dino-tiny/`.
+
+- **Where it runs:** with `--provider cuda` (or `cuda:1`) on an NVIDIA GPU, after the CUDA setup in the main README.
+  Core ML can't build this model, so on a Mac it runs on the CPU and says so, even with `--provider coreml`.
+  The Retail Object Recognition model below still uses Core ML.
+- **Tiles:** the export takes a fixed 800x800 image. A whole shelf photo shrunk to that size leaves
+  products too small to find: on the five photos below, Grounding DINO found almost nothing and every
+  facing read out of stock. So each photo is cut into overlapping square tiles, `--tiles` across its
+  short side (4 by default), and the boxes are put back together. A product cut off by a tile's edge is
+  dropped, since the overlap gives the next tile all of it.
+- **Time:** a tile takes about 1.1 s on an Apple silicon Mac's CPU, 0.4 s on a GTX 1070 and 0.6 s on a
+  GTX 1060. Step 2's five photos, two looks each, take about 11 minutes on a Mac and 2 minutes on a
+  GTX 1070 at the default 4 tiles.
 
 NVIDIA's own versions don't run here: the hosted NV-Grounding-DINO and Retail Object
 Detection endpoints on build.nvidia.com are deprecated, and the TAO Grounding DINO model runs
@@ -149,32 +157,31 @@ The archive can go once the script says `done`.
 2. The same five photos through Grounding DINO, recorded for Foxglove:
 
    ```sh
-   uv run --extra grounding-dino python -m shelf run --detector grounding-dino --mcap
+   uv run python -m shelf run --detector grounding-dino --mcap
    ```
 
    Each photo's detections are kept under `out/04-shelf/cache/grounding-dino/`, so a rerun
-   with the same settings doesn't run the model again. Shelves are dense, and the model
-   gives at most 900 boxes a photo; if it misses products, try `--threshold 0.2 --min-score 0.2`
-   or a different `--prompt` (classes split by ` . `).
+   with the same settings doesn't run the model again. On an NVIDIA GPU add `--provider cuda`. If it
+   misses products, try more tiles (`--tiles 6`) or a different `--prompt` (classes split by ` . `).
 
 3. The misplaced-item test: swap two facings' products in a copy of one photo (an edit of a
    published photo, not new footage) and check both get flagged. Pick two facings that hold
    products from `out/04-shelf/grounding-dino/reports/planogram.json` or the annotated image, for example:
 
    ```sh
-   uv run --extra grounding-dino python -m shelf run --detector grounding-dino --swap sec-01-s1-f00 sec-01-s2-f03
+   uv run python -m shelf run --detector grounding-dino --swap sec-01-s1-f00 sec-01-s2-f03
    ```
 
 4. Item matching with NVIDIA's embedding model instead of the color baseline:
 
    ```sh
-   uv run --extra grounding-dino python -m shelf run --detector grounding-dino --embedder retail-recognition --provider coreml
+   uv run python -m shelf run --detector grounding-dino --embedder retail-recognition --provider coreml
    ```
 
 5. Gap detection at scale on SKU-110K's test split (100 photos by default):
 
    ```sh
-   uv run --extra grounding-dino python -m shelf gaps --detector grounding-dino --limit 100
+   uv run python -m shelf gaps --detector grounding-dino --limit 100
    ```
 
 Each run writes to `out/04-shelf/<detector>/` (`--out` picks another folder), laid out
@@ -219,6 +226,28 @@ folder** and pick `out/04-shelf/grounding-dino/oiss/lab-shelves/`, which holds t
 evidence crops. The records stay in your browser. The OISS demo replays only its own built-in day,
 so a lab day doesn't open there yet.
 
+## Results
+
+Step 2's five photos (301 facings), run on a GTX 1070 with the color baseline for item matching. Status
+agreement is how often a facing's status matches the same read made from the dataset's own boxes. The
+same default run on an Apple silicon Mac, with Retail Object Recognition on Core ML, took 11 minutes and
+agreed on 0.82.
+
+| Tiles | Threshold | Detection precision | Recall | F1 | Status agreement | GTX 1070 |
+|---|---|---|---|---|---|---|
+| whole photo, the earlier PyTorch version | 0.3 | 0.0 | 0.0 | 0.0 | 0.07 | |
+| 4 (default) | 0.15 | 0.61 | 0.41 | 0.49 | 0.80 | 2 min |
+| 5 | 0.15 | 0.63 | 0.50 | 0.56 | 0.81 | 3 min |
+| 6 | 0.15 | 0.64 | 0.59 | 0.62 | 0.86 | 4 min |
+| 4 | 0.1 | 0.56 | 0.55 | 0.56 | 0.54 | 2 min |
+| 4 | 0.2 | 0.65 | 0.28 | 0.39 | 0.69 | 2 min |
+
+- **More tiles find more products**, at the cost of time: 6 tiles is the best here, and worth it on a GPU.
+- **A lower threshold finds more products but reads worse.** At 0.1, the model also calls much of the
+  shelf "empty shelf", and those boxes turn stocked facings out of stock.
+- **ONNX and PyTorch agree.** On the same tiles, the ONNX export finds every box the PyTorch model
+  finds (mean IoU 0.95 to 0.99), plus a few more just above the threshold.
+
 ## Not included
 
 - Price checks: reading each shelf tag with a Cosmos Reason model as `tagPrice`, with
@@ -226,8 +255,9 @@ so a lab day doesn't open there yet.
   API is off for now.
 - NV-CLIP, the obvious hosted embedding, is deprecated on build.nvidia.com, so item matching
   uses Retail Object Recognition locally, or the color baseline.
-- Grounding DINO is tested in CI against a stand-in model and on a small randomly initialized
-  one, not with the real weights.
+- Grounding DINO finds about 4 in 10 of the dataset's products at the default settings (recall 0.41,
+  precision 0.61), and more with more tiles (see Results). The facing statuses hold up better than
+  that, since a facing needs only some of its units found, but a better detector would help.
 
 ## How the pieces fit
 
@@ -243,7 +273,7 @@ so a lab day doesn't open there yet.
 | `shelf/pipeline.py` | The whole run, and the compliance report |
 | `shelf/gaps.py`, `shelf/scale.py` | Gap finding, and the SKU-110K run |
 | `shelf/recording.py`, `shelf/annotate.py` | MCAP for Foxglove, annotated images |
-| `fetch/` | Gets Supermarket Shelves (from your download), SKU-110K and the recognition model |
+| `fetch/` | Gets Supermarket Shelves (from your download), SKU-110K, Grounding DINO and the recognition model |
 | `tests/` | CI tests on a drawn test shelf and a stand-in Grounding DINO |
 
 Everything for this exercise is in this folder. The shared OISS record writer is `lab/oiss/`.

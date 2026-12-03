@@ -50,7 +50,9 @@ uv run pytest
 ```
 
 Each exercise's `--provider` option picks where its models run: `coreml` on a Mac, `cuda` on an NVIDIA GPU,
-or `cpu` anywhere. A provider that isn't available is an error, not a quiet fallback to the CPU.
+or `cpu` anywhere. A provider that isn't available is an error, not a quiet fallback to the CPU. One exception:
+Core ML can't build exercise 4's Grounding DINO, so on a Mac that model runs on the CPU and says so.
+Exercises 5 and 6 also call NVIDIA's hosted models, which run the same from either machine.
 
 ### On an NVIDIA GPU
 
