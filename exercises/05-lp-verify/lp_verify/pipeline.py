@@ -19,7 +19,7 @@ from typing import Callable
 
 from . import intel, retailaction, store
 from .redact import Clip, Detector, read_clip, redact, sample, write_clip
-from .vlm import CONCEAL_PROMPT, SWEEP_PROMPT, Checker, Verdict, safe_summary
+from .vlm import CONCEAL_PROMPT, MAX_FRAMES, SWEEP_PROMPT, Checker, Verdict, safe_summary
 
 
 @dataclass
@@ -53,7 +53,7 @@ class Outcome:
 def intel_candidates(root: Path) -> list[Candidate]:
     return [
         Candidate("intel", c.id, c.video, "other", "every Intel clip is a candidate, as if an in-aisle camera rule fired",
-                  c.concealment, c.description)
+                  False, f"an innocent control: {c.description}")
         for c in intel.find_clips(root)
     ]
 
@@ -89,7 +89,7 @@ def run(
     detector: Detector,
     detector_model: dict,
     checker: Checker,
-    frames_per_clip: int = 8,
+    frames_per_clip: int = MAX_FRAMES,
     blur_mode: str = "faces",
     progress: Callable[[str], None] = print,
 ) -> tuple[list[Outcome], Path]:
@@ -182,7 +182,8 @@ def report(outcomes: list[Outcome], checker: Checker) -> str:
         "",
         "Without the VLM every candidate would become an Incident for a person to review. With it, only the",
         "clips it backs do; the rest go to review-log.jsonl. Truth comes from each dataset's own labels:",
-        "Intel's descriptions (concealment words) and RetailAction's take labels.",
+        "RetailAction's take labels, and Intel's descriptions, none of which shows a concealment, so every",
+        "Intel clip is an innocent control that only counts false alarms.",
         "",
         f"Incidents written: {sum(o.backed for o in outcomes)}. Clips the VLM couldn't answer: "
         f"{sum(o.verdict is None for o in outcomes)}.",
